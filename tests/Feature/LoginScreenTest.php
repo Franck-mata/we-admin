@@ -24,8 +24,9 @@ class LoginScreenTest extends TestCase
         $response = $this->get('/login');
 
         $response->assertStatus(200);
-        $response->assertSee('ISIPA');
-        $response->assertSee('Attendance');
+        $response->assertSee('We');
+        $response->assertSee('Admin');
+        $response->assertSee('ISIPA Shaumba');
         $response->assertSee('Adresse e-mail');
         $response->assertSee('Mot de passe');
         $response->assertSee('Se connecter');

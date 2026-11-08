@@ -1,6 +1,6 @@
-# Journal des Décisions — ISIPA Attendance
+# Journal des Décisions — WeAdmin
 
-Ce document consigne les choix d'architecture, les arbitrages techniques et les décisions prises lors de la conception et du développement du projet ISIPA Attendance (v1.1).
+Ce document consigne les choix d'architecture, les arbitrages techniques et les décisions prises lors de la conception et du développement de l'application WeAdmin pour l'ISIPA Shaumba.
 
 ---
 
@@ -24,7 +24,7 @@ Ce document consigne les choix d'architecture, les arbitrages techniques et les 
 | **D1** | Heure limite d'acceptation des scans | Accepté jusqu'à la fin de la séance (`now < ends_at`). Cote plancher de 3/10 pour un cours de 4 h. |
 | **D2** | Décroissance de la cote après 8 h 31 | 1 point par palier de 30 minutes entières (8h31-9h00: 9, 9h01-9h30: 8, 9h31-10h00: 7, etc.). |
 | **D3** | Point de départ du calcul des absences | À partir de la première présence confirmée de l'étudiant (pour le CP/CPA : dès la création du compte). |
-| **D4** | Paramètres GPS initiaux | Rayon de 100 m et précision maximale de 50 m (à ajuster après mesures réelles sur le site de l'ISIPA Chaumba). |
+| **D4** | Paramètres GPS initiaux | Rayon de 100 m et précision maximale de 50 m (à ajuster après mesures réelles sur le site de l'ISIPA Shaumba). |
 | **D5** | Fiche manuelle créée avant inscription de l'étudiant | Rattachement manuel par le titulaire en phase 6. |
 | **D6** | Verrouillage du compte sur un matériel unique | Hors v1 (non garanti de manière fiable dans une PWA mobile sans stockage persistant natif). |
 | **D7** | Thème graphique | Bootstrap 5 + CSS modulaire basé sur la palette AdminLTE de la section 10. Pas de framework lourd ou starter kit. |

@@ -6,7 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#343a40">
 
-    <title>@yield('title', 'Tableau de bord') - {{ config('app.name', 'ISIPA Attendance') }}</title>
+    <title>@yield('title', 'Tableau de bord') - {{ config('app.name', 'WeAdmin') }}</title>
 
     <!-- Assets Vite (Bootstrap 5 + CSS personnalisés) -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -25,7 +25,7 @@
                     </button>
                 </li>
                 <li class="nav-item d-none d-sm-inline-block">
-                    <span class="nav-link text-secondary fw-semibold">ISIPA Kinshasa</span>
+                    <span class="nav-link text-secondary fw-semibold">ISIPA Shaumba</span>
                 </li>
             </ul>
 
@@ -62,7 +62,7 @@
             <aside class="main-sidebar">
                 <a href="{{ url('/') }}" class="brand-link">
                     <i class="bi bi-qr-code-scan me-2 text-primary"></i>
-                    <span>ISIPA Attendance</span>
+                    <span><b>We</b>Admin</span>
                 </a>
 
                 <div class="p-3 border-bottom border-secondary d-flex align-items-center">
@@ -119,10 +119,10 @@
         <footer class="app-footer text-center text-md-start">
             <div class="d-flex justify-content-between flex-wrap">
                 <div>
-                    <strong>&copy; {{ date('Y') }} ISIPA Attendance.</strong> Tous droits réservés.
+                    <strong>&copy; {{ date('Y') }} WeAdmin.</strong> Tous droits réservés.
                 </div>
                 <div class="text-muted small">
-                    Kinshasa - Chaumba | Version 1.1
+                    ISIPA Shaumba - Kinshasa
                 </div>
             </div>
         </footer>

@@ -6,7 +6,7 @@
 <div class="card shadow-sm">
     <div class="card-body p-4">
         <h2 class="h5 text-center fw-bold mb-3 text-secondary">Accéder à votre espace</h2>
-        <p class="text-muted text-center small mb-4">Connectez-vous avec votre adresse e-mail institutionnelle ou personnelle</p>
+        <p class="text-muted text-center small mb-4">Connectez-vous avec votre adresse e-mail</p>
 
         <form method="POST" action="{{ route('login') }}">
             @csrf
@@ -77,3 +77,4 @@
     </div>
 </div>
 @endsection
+

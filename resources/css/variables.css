@@ -1,5 +1,5 @@
 /*
- * Palette de couleurs ISIPA Attendance (Inspirée du modèle AdminLTE)
+ * Palette de couleurs WeAdmin (ISIPA Shaumba)
  * Spécification : PLAN_ISIPA_ATTENDANCE.md - Section 10.1
  */
 
@@ -23,3 +23,4 @@
     --c-shadow-sm: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
     --c-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
 }
+
