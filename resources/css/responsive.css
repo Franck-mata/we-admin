@@ -1,0 +1,117 @@
+/*
+ * Règles responsives et adaptatives - ISIPA Attendance
+ * Spécification : PLAN_ISIPA_ATTENDANCE.md - Section 10.3 & 11
+ */
+
+/* Écrans de connexion / authentification centrés */
+.auth-page {
+    min-height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--c-body);
+    padding: 1rem;
+}
+
+.auth-box {
+    width: 100%;
+    max-width: 420px;
+    margin: 0 auto;
+}
+
+.auth-box .card {
+    border-top: 3px solid var(--c-primary);
+}
+
+.auth-logo {
+    text-align: center;
+    margin-bottom: 1.5rem;
+}
+
+.auth-logo a {
+    color: var(--c-sidebar);
+    text-decoration: none;
+    font-size: 1.75rem;
+    font-weight: 700;
+}
+
+.auth-logo a span {
+    color: var(--c-primary);
+}
+
+/* Tiroir pour la barre latérale sur écran < 992px */
+@media (max-width: 991.98px) {
+    .main-sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        transform: translateX(-100%);
+        box-shadow: var(--c-shadow);
+    }
+
+    .sidebar-open .main-sidebar {
+        transform: translateX(0);
+    }
+
+    .sidebar-backdrop {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background-color: rgba(0, 0, 0, 0.5);
+        z-index: 1020;
+        display: none;
+    }
+
+    .sidebar-open .sidebar-backdrop {
+        display: block;
+    }
+}
+
+/* Optimisation pour les petits écrans mobiles (< 576px, ex: 360px) */
+@media (max-width: 575.98px) {
+    .content-header h1 {
+        font-size: 1.25rem;
+    }
+
+    .stat-box {
+        padding: 0.75rem 1rem;
+    }
+
+    .stat-box .inner h3 {
+        font-size: 1.5rem;
+    }
+
+    /* Le tableau d'appel se transforme en liste de cartes */
+    .table-responsive-cards thead {
+        display: none;
+    }
+
+    .table-responsive-cards tr {
+        display: block;
+        background-color: #ffffff;
+        border: 1px solid var(--c-border);
+        border-radius: 0.375rem;
+        margin-bottom: 0.75rem;
+        padding: 0.75rem;
+        box-shadow: var(--c-shadow-sm);
+    }
+
+    .table-responsive-cards td {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border: none;
+        padding: 0.35rem 0;
+    }
+
+    .table-responsive-cards td::before {
+        content: attr(data-label);
+        font-weight: 600;
+        font-size: 0.85rem;
+        color: var(--c-text-muted);
+        margin-right: 0.5rem;
+    }
+}

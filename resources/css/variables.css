@@ -1,0 +1,25 @@
+/*
+ * Palette de couleurs ISIPA Attendance (Inspirée du modèle AdminLTE)
+ * Spécification : PLAN_ISIPA_ATTENDANCE.md - Section 10.1
+ */
+
+:root {
+    --c-sidebar: #343a40;
+    --c-body: #f4f6f9;
+    --c-primary: #007bff;
+    --c-info: #17a2b8;
+    --c-success: #28a745;
+    --c-warning: #ffc107;
+    --c-danger: #dc3545;
+    --c-card: #ffffff;
+
+    /* Teintes dérivées pour le contraste et les badges */
+    --c-sidebar-hover: #4b545c;
+    --c-border: #dee2e6;
+    --c-text-muted: #6c757d;
+    --c-text-dark: #212529;
+
+    /* Ombres subtiles */
+    --c-shadow-sm: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+    --c-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+}

@@ -1,0 +1,10 @@
+/* Importation de Bootstrap 5 et des icônes */
+@import "bootstrap/dist/css/bootstrap.min.css";
+@import "bootstrap-icons/font/bootstrap-icons.css";
+
+/* Styles personnalisés ISIPA Attendance */
+@import "./variables.css";
+@import "./layout.css";
+@import "./components.css";
+@import "./dashboard.css";
+@import "./responsive.css";
