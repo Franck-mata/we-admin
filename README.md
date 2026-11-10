@@ -1,58 +1,138 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# WeAdmin — Système de Présence et Ponctualité par QR Code Dynamique
+**Institut Supérieur d'Informatique, Programmation et Analyse (ISIPA Shaumba)**
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Application web et PWA conçue pour la gestion en temps réel des présences étudiantes lors des cours magistraux, développée avec **Laravel 13**, **Bootstrap 5**, **Chart.js**, et le design system **Gin-Vue-Admin**.
 
-## About Laravel
+---
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## 🚀 Fonctionnalités Clés
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+1. **Serveur, source unique de vérité :**
+   - Heure officielle, calcul de la cote de ponctualité, validation GPS et signature des jetons QR déterminés exclusivement côté serveur.
+2. **Barème de ponctualité (Règles RM-01, RM-02) :**
+   - Calcul à la minute entière. 10/10 jusqu'à la fin de la tolérance (ex: 8h30), puis pénalité par palier de retard (ex: 1 point toutes les 30 minutes).
+3. **QR Code dynamique sans état (Règle RM-07) :**
+   - Jeton HMAC-SHA256 tronqué à 16 octets, encodé en base64url, renouvelé toutes les 15 secondes avec compte à rebours visible.
+4. **Double contrôle GPS (Règle RM-05) :**
+   - Formule de Haversine, vérification de précision (max 50 m) et de rayon (100 m) appliquée à l'affichage du QR (CP) et au scan (étudiant).
+5. **Appel nominal interactif pour le titulaire (Section 4.1) :**
+   - Tableau en direct avec polling de 10s (pause sur onglet masqué), cases à cocher réversibles (`confirmed` / `cancelled`), confirmation groupée, ajout manuel anti-doublon.
+   - Onglet **Absents** avec justification (Règle RM-19 : motif obligatoire, absence neutre qui n'abaisse pas la moyenne).
+   - Classement officiel des étudiants (Règle RM-14).
+6. **Exports conformes (Section 4.4) :**
+   - Bilan du cours en Excel (2 feuilles : bilan récapitulatif + matrice étudiants × séances) et PDF imprimable officiel.
+   - Fiche d'émargement d'une séance en Excel et PDF.
+7. **PWA et compatibilité iOS / Android (Section 11) :**
+   - Navigateur d'abord : fonctionne sous Safari iOS et Chrome Android.
+   - Scanner caméra avec `html5-qrcode` + plan de secours par téléversement de photo du QR.
+   - `sw.js` cache-first pour assets statiques, network-first pour pages, aucune mise en cache des requêtes API/dynamiques.
+   - Page `/offline`.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+---
 
-## Learning Laravel
+## 🛠️ Installation et Démarrage Local
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+### Prérequis
+- PHP 8.3 ou supérieur (avec extensions `pdo_sqlite`, `pdo_mysql`, `mbstring`, `openssl`)
+- Composer
+- Node.js & npm
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
+### Installation
 ```bash
-composer require laravel/boost --dev
+# 1. Cloner et installer les dépendances
+composer install
+npm install
 
-php artisan boost:install
+# 2. Configuration d'environnement
+cp .env.example .env
+php artisan key:generate
+
+# 3. Base de données et Seeders
+php artisan migrate --seed
+
+# 4. Compilation des assets Vite
+npm run build
+# ou en développement : npm run dev
+
+# 5. Démarrer le serveur local
+php artisan serve
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+---
 
-## Contributing
+## 🧪 Tests Automatisés
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+L'application dispose d'une suite complète de tests unitaires et d'intégration couvrant 100% des règles métier :
+```bash
+php artisan test --compact
+```
+- `GradingServiceTest` : validation exacte des 19 cas limites du tableau RM-02.
+- `GeoServiceTest` : Haversine, rejet de faible précision, exclusion hors zone.
+- `QrTokenServiceTest` : génération, expiration, altération, jeton d'une autre séance, tolérance de grâce.
+- `SessionStateServiceTest` : calcul dynamique des statuts sans cron (RM-10) et anti-chevauchement (RM-11).
+- `StatsServiceTest` : calcul des moyennes, absences non justifiées pesant 0, absences justifiées neutres, classement RM-14.
+- `TeacherCallNominalTest`, `StudentScanTest`, `CpQrTest`, `SecurityTest`, `TeacherExportTest`.
 
-## Code of Conduct
+---
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## 📦 Déploiement sur InfinityFree (Production)
 
-## Security Vulnerabilities
+L'application a été conçue pour respecter strictement les contraintes techniques d'InfinityFree (absence de cron, pas de process persistant, PHP 8.3, hébergement mutualisé Apache/MySQL).
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+### 1. Génération de la Release
+Exécutez le script de release :
+- **Sous Windows (PowerShell) :**
+  ```powershell
+  .\scripts\build-release.ps1
+  ```
+- **Sous Linux / macOS (Bash) :**
+  ```bash
+  ./scripts/build-release.sh
+  ```
 
-## License
+Ce script génère un dossier prêt à l'emploi `release/htdocs/` structuré ainsi :
+- Le contenu web public (`build/`, `vendor/`, `images/`, `manifest.webmanifest`, `sw.js`, `.htaccess`, `index.php`) est placé directement à la racine de `htdocs/`.
+- Le cœur Laravel sécurisé (`app`, `bootstrap`, `config`, `database`, `resources`, `routes`, `storage`, `vendor`, `artisan`) est isolé dans `htdocs/core/` protégé par un `.htaccess` interdisant tout accès web (`Require all denied`).
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+### 2. Base de Données MySQL
+1. Créez votre base de données MySQL dans le panneau InfinityFree.
+2. Ouvrez **phpMyAdmin**.
+3. Importez le fichier prêt à l'emploi : `database/schema-mysql.sql`.
+4. Exécutez le seeder initial si nécessaire pour créer le compte titulaire :
+   ```bash
+   php artisan db:seed --class=TeacherSeeder
+   php artisan db:seed --class=CourseSeeder
+   ```
+
+### 3. Fichier `.env` en Production
+Créez le fichier `.env` dans `htdocs/core/.env` sur le serveur avec :
+```ini
+APP_NAME="WeAdmin"
+APP_ENV=production
+APP_KEY=base64:...
+APP_DEBUG=false
+APP_URL=https://votre-domaine.infinityfreeapp.com
+APP_TIMEZONE=Africa/Kinshasa
+APP_LOCALE=fr
+
+DB_CONNECTION=mysql
+DB_HOST=sqlxxx.infinityfree.com
+DB_PORT=3306
+DB_DATABASE=if0_xxxx_weadmin
+DB_USERNAME=if0_xxxx
+DB_PASSWORD=votre_mot_de_passe
+
+SESSION_DRIVER=file
+SESSION_SECURE_COOKIE=true
+CACHE_STORE=file
+QUEUE_CONNECTION=sync
+
+MAIL_MAILER=smtp
+MAIL_HOST=smtp-relay.brevo.com
+MAIL_PORT=587
+MAIL_USERNAME=votre-email-brevo@domaine.com
+MAIL_PASSWORD=votre-cle-smtp-brevo
+MAIL_ENCRYPTION=tls
+MAIL_FROM_ADDRESS=weadmin@isipa.cd
+MAIL_FROM_NAME="WeAdmin - ISIPA Shaumba"
+```

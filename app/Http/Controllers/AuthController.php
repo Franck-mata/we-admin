@@ -2,15 +2,20 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Auth\LoginRequest;
+use App\Http\Requests\Auth\RegisterRequest;
+use App\Models\User;
+use Illuminate\Auth\Events\Registered;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 
 class AuthController extends Controller
 {
     /**
-     * Affiche le formulaire de connexion.
+     * Affiche l'écran de connexion.
      */
     public function showLoginForm(): View
     {
@@ -18,24 +23,96 @@ class AuthController extends Controller
     }
 
     /**
-     * Traitement de la connexion (stub pour la phase 0, complété en phase 1).
+     * Traite la requête de connexion avec limitation de débit (RM-20, Section 9).
      */
-    public function login(Request $request): RedirectResponse
+    public function login(LoginRequest $request): RedirectResponse
     {
-        return back()->withErrors([
-            'email' => 'La fonctionnalité de connexion sera activée en Phase 1.',
-        ]);
+        $request->authenticate();
+
+        $request->session()->regenerate();
+
+        /** @var User $user */
+        $user = Auth::user();
+        $user->update(['last_login_at' => now()]);
+
+        return $this->redirectAfterLogin($user);
     }
 
     /**
-     * Déconnexion de l'utilisateur.
+     * Affiche l'écran d'inscription pour les étudiants.
+     */
+    public function showRegisterForm(): View
+    {
+        return view('auth.register');
+    }
+
+    /**
+     * Traite l'inscription d'un nouvel étudiant (RM-16, RM-20).
+     */
+    public function register(RegisterRequest $request): RedirectResponse
+    {
+        $user = User::create([
+            'role' => 'student', // Le rôle est strictement forcé à 'student' (RM-16)
+            'last_name' => $request->input('last_name'),
+            'middle_name' => $request->input('middle_name'),
+            'first_name' => $request->input('first_name'),
+            'email' => mb_strtolower((string) $request->input('email'), 'UTF-8'),
+            'password' => Hash::make((string) $request->input('password')),
+            'email_verified_at' => null,
+            'is_active' => true,
+            'must_change_password' => false,
+            'profile_confirmed_at' => now(),
+        ]);
+
+        event(new Registered($user));
+
+        Auth::login($user);
+
+        return redirect()->route('verification.notice')->with('status', 'Votre compte a été créé avec succès. Veuillez vérifier votre boîte de réception pour activer votre compte.');
+    }
+
+    /**
+     * Déconnecte l'utilisateur.
      */
     public function logout(Request $request): RedirectResponse
     {
         Auth::logout();
+
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('login');
+        return redirect()->route('login')->with('status', 'Vous avez été déconnecté avec succès.');
+    }
+
+    /**
+     * Détermine la destination de redirection selon le rôle et l'état du compte.
+     */
+    protected function redirectAfterLogin(User $user): RedirectResponse
+    {
+        // 1. Première connexion CP/CPA : confirmation obligatoire du profil
+        if ($user->isCpOrCpa() && $user->profile_confirmed_at === null) {
+            return redirect()->route('first-login');
+        }
+
+        // 2. Changement obligatoire du mot de passe (titulaire ou mot de passe réinitialisé)
+        if ($user->must_change_password) {
+            return redirect()->route('password.change');
+        }
+
+        // 3. Vérification d'e-mail requise pour les étudiants
+        if ($user->isStudent() && ! $user->hasVerifiedEmail()) {
+            return redirect()->route('verification.notice');
+        }
+
+        // 4. Redirection vers le tableau de bord respectif
+        if ($user->isTeacher()) {
+            return redirect()->intended(route('teacher.dashboard'));
+        }
+
+        if ($user->isCpOrCpa()) {
+            return redirect()->intended(route('cp.dashboard'));
+        }
+
+        return redirect()->intended(route('student.dashboard'));
     }
 }

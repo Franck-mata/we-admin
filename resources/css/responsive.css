@@ -1,43 +1,284 @@
 /*
  * Règles responsives et adaptatives - WeAdmin (ISIPA Shaumba)
- * Spécification : PLAN_ISIPA_ATTENDANCE.md - Section 10.3 & 11
+ * Style inspiré de Gin-Vue-Admin pour l'authentification et responsive AdminLTE
  */
 
-/* Écrans de connexion / authentification centrés */
-.auth-page {
-    min-height: 100dvh;
+/* ==========================================================================
+   AUTHENTIFICATION — STYLE GIN-VUE-ADMIN
+   ========================================================================== */
+
+/* Suppression totale et propre de la scrollbar sur la page de connexion */
+html.auth-html, body.auth-body {
+    overflow: hidden !important;
+    height: 100% !important;
+    max-height: 100vh !important;
+    max-height: 100dvh !important;
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
+}
+
+body.auth-body::-webkit-scrollbar,
+.gva-auth-wrapper::-webkit-scrollbar,
+.gva-auth-layout::-webkit-scrollbar,
+.gva-auth-left::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+}
+
+.gva-auth-wrapper {
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    position: relative;
+    overflow: hidden !important;
+    background-color: #ffffff;
+    display: flex;
+    align-items: stretch;
+}
+
+/* Conteneur principal plein écran */
+.gva-auth-layout {
+    display: flex;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    position: relative;
+    overflow: hidden !important;
+    background-color: #ffffff;
+}
+
+/* Partie gauche : Formulaire */
+.gva-auth-left {
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    padding: 2rem 1.5rem 1.5rem 1.5rem;
+    position: relative;
+    z-index: 20;
+    background-color: #ffffff;
+    overflow-y: auto !important;
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
+}
+
+/* Bloc oblique Gin-Vue-Admin (découpe inclinée sur grand écran) */
+.gva-oblique {
+    display: none;
+}
+
+/* Boîte du formulaire centrée */
+.gva-form-box {
+    width: 100%;
+    max-width: 420px;
+    margin: auto 0;
+    padding: 1rem 0;
+    z-index: 30;
+}
+
+/* En-tête de marque */
+.gva-brand-header {
+    text-align: center;
+    margin-bottom: 2rem;
+}
+
+.gva-brand-logo {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 1.25rem;
+}
+
+.gva-logo-img {
+    width: 76px;
+    height: 76px;
+    object-fit: contain;
+    filter: drop-shadow(0 6px 16px rgba(25, 75, 251, 0.2));
+}
+
+.gva-brand-title {
+    font-size: 2.25rem;
+    font-weight: 800;
+    color: #0f172a;
+    letter-spacing: -0.5px;
+    margin: 0;
+    line-height: 1.2;
+}
+
+.gva-brand-subtitle {
+    font-size: 0.95rem;
+    color: #64748b;
+    margin-top: 0.5rem;
+    margin-bottom: 0;
+}
+
+/* Champs de formulaires Gin-Vue-Admin (sans barre bleue en haut !) */
+.gva-form-group {
+    margin-bottom: 1.25rem;
+}
+
+.gva-form-label {
+    display: block;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #334155;
+    margin-bottom: 0.4rem;
+}
+
+.gva-input-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.gva-input-icon {
+    position: absolute;
+    left: 1rem;
+    color: #94a3b8;
+    font-size: 1.15rem;
+    pointer-events: none;
+    z-index: 2;
+}
+
+.gva-input {
+    width: 100%;
+    height: 48px;
+    padding: 0.65rem 1rem 0.65rem 2.75rem;
+    font-size: 16px; /* Prévention stricte zoom automatique Safari iOS */
+    border: 1px solid #dcdfe6;
+    border-radius: 8px;
+    background-color: #ffffff;
+    color: #1e293b;
+    transition: all 0.2s ease-in-out;
+}
+
+.gva-input:focus {
+    border-color: #194bfb;
+    box-shadow: 0 0 0 3px rgba(25, 75, 251, 0.15);
+    outline: none;
+}
+
+.gva-input.is-invalid {
+    border-color: #dc3545;
+}
+
+.gva-input-plain {
+    padding-left: 1rem;
+}
+
+/* Bouton principal Gin-Vue-Admin */
+.gva-btn-submit {
+    width: 100%;
+    height: 48px;
+    border-radius: 8px;
+    background-color: #194bfb;
+    border: none;
+    color: #ffffff;
+    font-size: 1rem;
+    font-weight: 600;
     display: flex;
     align-items: center;
     justify-content: center;
-    background-color: var(--c-body);
-    padding: 1rem;
+    box-shadow: 0 4px 14px 0 rgba(25, 75, 251, 0.35);
+    transition: all 0.2s ease-in-out;
+    cursor: pointer;
 }
 
-.auth-box {
-    width: 100%;
-    max-width: 420px;
-    margin: 0 auto;
+.gva-btn-submit:hover, .gva-btn-submit:focus {
+    background-color: #103cd9;
+    color: #ffffff;
+    box-shadow: 0 6px 20px 0 rgba(25, 75, 251, 0.45);
+    transform: translateY(-1px);
 }
 
-.auth-box .card {
-    border-top: 3px solid var(--c-primary);
+.gva-btn-submit:active {
+    transform: translateY(0);
 }
 
-.auth-logo {
-    text-align: center;
-    margin-bottom: 1.5rem;
-}
-
-.auth-logo a {
-    color: var(--c-sidebar);
+/* Liens secondaires */
+.gva-link {
+    color: #194bfb;
     text-decoration: none;
-    font-size: 1.75rem;
-    font-weight: 700;
+    font-size: 0.875rem;
+    font-weight: 500;
+    transition: color 0.15s ease-in-out;
 }
 
-.auth-logo a span {
-    color: var(--c-primary);
+.gva-link:hover {
+    color: #103cd9;
+    text-decoration: underline;
 }
+
+/* Pied de page de l'authentification (propre, sans liens externes) */
+.gva-bottom-info {
+    text-align: center;
+    color: #94a3b8;
+    font-size: 0.825rem;
+    padding-top: 1.5rem;
+    width: 100%;
+}
+
+/* Partie droite : Bannière illustration Gin-Vue-Admin */
+.gva-auth-right {
+    display: none;
+}
+
+/* ==========================================================================
+   ADAPTATION ÉCRAN MOYEN ET GRAND (md: >= 768px et lg: >= 992px)
+   ========================================================================== */
+@media (min-width: 992px) {
+    .gva-auth-layout {
+        background-color: #194bfb;
+    }
+
+    .gva-auth-left {
+        width: 55%;
+        background-color: #ffffff;
+        position: relative;
+        z-index: 20;
+    }
+
+    /* Découpe oblique élégante */
+    .gva-oblique {
+        display: block;
+        position: absolute;
+        top: -15%;
+        bottom: -15%;
+        right: -80px;
+        width: 160px;
+        background-color: #ffffff;
+        transform: rotate(-8deg);
+        z-index: 10;
+        pointer-events: none;
+    }
+
+    .gva-auth-right {
+        display: flex;
+        width: 45%;
+        height: 100vh;
+        height: 100dvh;
+        background-color: #194bfb;
+        position: relative;
+        overflow: hidden;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .gva-right-banner-img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: center;
+    }
+}
+
+/* ==========================================================================
+   RESPONSIVE TABLEAU DE BORD (AdminLTE)
+   ========================================================================== */
 
 /* Tiroir pour la barre latérale sur écran < 992px */
 @media (max-width: 991.98px) {
@@ -115,4 +356,3 @@
         margin-right: 0.5rem;
     }
 }
-

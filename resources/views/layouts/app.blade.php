@@ -5,6 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#343a40">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="WeAdmin">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="{{ asset('images/logo.png') }}">
+    <link rel="manifest" href="/manifest.webmanifest">
 
     <title>@yield('title', 'Tableau de bord') - {{ config('app.name', 'WeAdmin') }}</title>
 
@@ -13,19 +18,38 @@
     @stack('styles')
 </head>
 <body>
+    @php
+        $homeUrl = auth()->check()
+            ? (auth()->user()->isTeacher() ? route('teacher.dashboard') : (auth()->user()->isCpOrCpa() ? route('cp.dashboard') : route('student.dashboard')))
+            : route('login');
+    @endphp
+
     <div class="sidebar-backdrop"></div>
 
     <div class="app-wrapper">
         <!-- Barre de navigation supérieure -->
         <nav class="navbar navbar-expand navbar-light app-navbar px-3">
-            <ul class="navbar-nav me-auto">
+            <ul class="navbar-nav me-auto align-items-center">
                 <li class="nav-item">
-                    <button class="btn btn-link nav-link px-2 text-dark" data-widget="pushmenu" role="button" aria-label="Menu">
-                        <i class="bi bi-list fs-5"></i>
+                    <button class="btn btn-link nav-link px-2 text-dark" id="sidebarToggle" data-widget="pushmenu" role="button" aria-label="Menu">
+                        <i class="bi bi-list fs-4"></i>
                     </button>
                 </li>
-                <li class="nav-item d-none d-sm-inline-block">
-                    <span class="nav-link text-secondary fw-semibold">ISIPA Shaumba</span>
+                <li class="nav-item">
+                    <a href="{{ $homeUrl }}" class="navbar-brand d-flex align-items-center ms-1 me-3 text-dark text-decoration-none">
+                        <img src="{{ asset('images/logo.png') }}" alt="WeAdmin" style="width: 30px; height: 30px; object-fit: contain;" class="me-2">
+                        <span class="fw-bold fs-6 d-none d-sm-inline"><span class="text-primary">We</span>Admin</span>
+                    </a>
+                </li>
+                <li class="nav-item d-none d-md-inline-block d-flex align-items-center">
+                    <span class="badge bg-light text-dark border me-2">
+                        <i class="bi bi-book text-primary me-1"></i> {{ \App\Models\Course::first()?->title ?? 'WeAdmin' }}
+                    </span>
+                    @if(\App\Models\Course::first()?->promotion)
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle d-none d-lg-inline-block">
+                            <i class="bi bi-mortarboard me-1"></i> {{ \App\Models\Course::first()->promotion }}
+                        </span>
+                    @endif
                 </li>
             </ul>
 
@@ -33,11 +57,15 @@
                 @auth
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle d-flex align-items-center" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                            <span class="d-none d-md-inline me-2">{{ Auth::user()->email }}</span>
-                            <i class="bi bi-person-circle fs-5"></i>
+                            <span class="d-none d-md-inline me-2 fw-semibold">{{ Auth::user()->full_name }}</span>
+                            @if(Auth::user()->avatar_path && file_exists(public_path(Auth::user()->avatar_path)))
+                                <img src="{{ asset(Auth::user()->avatar_path) }}" alt="{{ Auth::user()->full_name }}" class="rounded-circle" style="width: 28px; height: 28px; object-fit: cover;">
+                            @else
+                                <i class="bi bi-person-circle fs-5"></i>
+                            @endif
                         </a>
                         <ul class="dropdown-menu dropdown-menu-end shadow-sm">
-                            <li><a class="dropdown-item" href="{{ url('/profile') }}"><i class="bi bi-person me-2"></i>Mon profil</a></li>
+                            <li><a class="dropdown-item" href="{{ route('profile.show') }}"><i class="bi bi-person me-2"></i>Mon profil</a></li>
                             <li><hr class="dropdown-divider"></li>
                             <li>
                                 <form method="POST" action="{{ route('logout') }}">
@@ -60,16 +88,16 @@
         <div class="d-flex flex-grow-1">
             <!-- Barre latérale sombre -->
             <aside class="main-sidebar">
-                <a href="{{ url('/') }}" class="brand-link">
-                    <i class="bi bi-qr-code-scan me-2 text-primary"></i>
-                    <span><b>We</b>Admin</span>
+                <a href="{{ $homeUrl }}" class="brand-link d-flex align-items-center">
+                    <img src="{{ asset('images/logo.png') }}" alt="Logo WeAdmin" class="me-2" style="width: 28px; height: 28px; object-fit: contain;">
+                    <span class="brand-text"><b>We</b>Admin</span>
                 </a>
 
                 <div class="p-3 border-bottom border-secondary d-flex align-items-center">
-                    <div class="me-2">
+                    <div class="me-2 user-panel-icon">
                         <i class="bi bi-person-badge fs-3 text-light"></i>
                     </div>
-                    <div class="text-truncate">
+                    <div class="text-truncate user-panel-info">
                         <div class="fw-semibold text-light small text-truncate">
                             {{ Auth::user()->last_name ?? 'Utilisateur' }} {{ Auth::user()->first_name ?? '' }}
                         </div>
@@ -128,6 +156,15 @@
         </footer>
     </div>
 
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function () {
+                navigator.serviceWorker.register('/sw.js').catch(function (err) {
+                    console.log('SW registration error:', err);
+                });
+            });
+        }
+    </script>
     @stack('scripts')
 </body>
 </html>

@@ -1,17 +1,24 @@
 /*
  * Palette de couleurs WeAdmin (ISIPA Shaumba)
- * Spécification : PLAN_ISIPA_ATTENDANCE.md - Section 10.1
+ * Inspiré du template Gin-Vue-Admin et du modèle d'administration
  */
 
 :root {
     --c-sidebar: #343a40;
     --c-body: #f4f6f9;
-    --c-primary: #007bff;
+    --c-primary: #194bfb; /* Bleu emblématique Gin-Vue-Admin */
     --c-info: #17a2b8;
     --c-success: #28a745;
     --c-warning: #ffc107;
     --c-danger: #dc3545;
     --c-card: #ffffff;
+
+    /* Teintes dérivées Gin-Vue-Admin pour l'authentification */
+    --c-gva-blue: #194bfb;
+    --c-gva-blue-hover: #103cd9;
+    --c-gva-input-border: #dcdfe6;
+    --c-gva-input-focus: #194bfb;
+    --c-gva-shadow: 0 4px 14px 0 rgba(25, 75, 251, 0.35);
 
     /* Teintes dérivées pour le contraste et les badges */
     --c-sidebar-hover: #4b545c;
@@ -23,4 +30,3 @@
     --c-shadow-sm: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
     --c-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
 }
-
