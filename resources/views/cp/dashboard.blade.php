@@ -57,80 +57,81 @@
 </div>
 
 <div class="row g-3 mb-4 align-items-start">
-    <!-- Stat 1 : Scans du jour (hauteur indépendante) -->
+    <!-- InfoBox 1 : Scans enregistrés -->
     <div class="col-sm-6 col-xl-4">
-        <div class="card shadow-sm border-0">
-            <div class="card-body p-3 d-flex align-items-center justify-content-between">
-                <div>
-                    <div class="text-muted small fw-semibold text-uppercase">Scans enregistrés</div>
-                    <div class="fs-2 fw-bold text-dark mt-1">{{ $stats['total_scans'] }}</div>
-                    <div class="text-muted small">Séance d'aujourd'hui</div>
-                </div>
-                <div class="rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center" style="width: 52px; height: 52px;">
-                    <i class="bi bi-qr-code-scan fs-3"></i>
-                </div>
+        <div class="info-box">
+            <span class="info-box-icon bg-primary">
+                <i class="bi bi-qr-code-scan"></i>
+            </span>
+            <div class="info-box-content">
+                <span class="info-box-text">Scans enregistrés</span>
+                <span class="info-box-number">{{ $stats['total_scans'] }}</span>
+                <span class="info-box-sub">Séance d'aujourd'hui</span>
             </div>
         </div>
     </div>
 
-    <!-- Stat 2 : En attente (hauteur indépendante) -->
+    <!-- InfoBox 2 : En attente de validation -->
     <div class="col-sm-6 col-xl-4">
-        <div class="card shadow-sm border-0">
-            <div class="card-body p-3 d-flex align-items-center justify-content-between">
-                <div>
-                    <div class="text-muted small fw-semibold text-uppercase">En attente de validation</div>
-                    <div class="fs-2 fw-bold text-warning mt-1">{{ $stats['pending_scans'] }}</div>
-                    <div class="text-muted small">À confirmer par le titulaire</div>
-                </div>
-                <div class="rounded-circle bg-warning-subtle text-warning d-flex align-items-center justify-content-center" style="width: 52px; height: 52px;">
-                    <i class="bi bi-hourglass-split fs-3"></i>
-                </div>
+        <div class="info-box">
+            <span class="info-box-icon bg-warning">
+                <i class="bi bi-hourglass-split"></i>
+            </span>
+            <div class="info-box-content">
+                <span class="info-box-text">En attente de validation</span>
+                <span class="info-box-number" style="color: var(--bs-warning-text-emphasis, #997404);">{{ $stats['pending_scans'] }}</span>
+                <span class="info-box-sub">À confirmer par le titulaire</span>
             </div>
         </div>
     </div>
 
-    <!-- Stat 3 : Confirmés (hauteur indépendante) -->
+    <!-- InfoBox 3 : Confirmés à l'appel -->
     <div class="col-sm-6 col-xl-4">
-        <div class="card shadow-sm border-0">
-            <div class="card-body p-3 d-flex align-items-center justify-content-between">
-                <div>
-                    <div class="text-muted small fw-semibold text-uppercase">Confirmés à l'appel</div>
-                    <div class="fs-2 fw-bold text-success mt-1">{{ $stats['confirmed_scans'] }}</div>
-                    <div class="text-muted small">Présences validées</div>
-                </div>
-                <div class="rounded-circle bg-success-subtle text-success d-flex align-items-center justify-content-center" style="width: 52px; height: 52px;">
-                    <i class="bi bi-check-circle-fill fs-3"></i>
-                </div>
+        <div class="info-box">
+            <span class="info-box-icon bg-success">
+                <i class="bi bi-check-circle-fill"></i>
+            </span>
+            <div class="info-box-content">
+                <span class="info-box-text">Confirmés à l'appel</span>
+                <span class="info-box-number" style="color: var(--bs-success-text-emphasis, #0a5c36);">{{ $stats['confirmed_scans'] }}</span>
+                <span class="info-box-sub">Présences validées</span>
             </div>
         </div>
     </div>
 </div>
 
 <div class="row g-4 align-items-start">
-    <!-- Action directe : Projeter le QR (hauteur indépendante de la table) -->
+    <!-- Action directe : Projeter le QR -->
     <div class="col-lg-5">
-        <div class="card shadow-sm border-0">
-            <div class="card-header bg-white py-3 border-0">
-                <h5 class="mb-0 fw-bold"><i class="bi bi-broadcast text-danger me-2"></i>Séance en direct</h5>
+        <div class="card-adminlte">
+            <div class="card-header">
+                <div class="card-title">
+                    <i class="bi bi-broadcast text-danger"></i>
+                    Séance en direct
+                </div>
             </div>
             <div class="card-body">
                 @if($activeSession)
                     <div>
-                        <span class="badge bg-success mb-2">Scans ouverts</span>
-                        <h5 class="fw-bold text-primary">{{ $activeSession->course->title }}</h5>
+                        <span class="badge bg-success mb-2">
+                            <span class="spinner-grow spinner-grow-sm me-1" role="status" style="width: .6rem; height: .6rem;"></span>
+                            Scans ouverts
+                        </span>
+                        <h5 class="fw-bold text-primary mt-2">{{ $activeSession->course->title }}</h5>
                         <p class="small text-muted mb-3">
-                            <i class="bi bi-clock me-1"></i> Début du cours : <strong>{{ $activeSession->starts_at->format('H:i') }}</strong> | 
-                            Fin : <strong>{{ $activeSession->ends_at->format('H:i') }}</strong>
+                            <i class="bi bi-clock me-1"></i> Début : <strong>{{ $activeSession->starts_at->format('H:i') }}</strong>
+                            &nbsp;|&nbsp; Fin : <strong>{{ $activeSession->ends_at->format('H:i') }}</strong>
                         </p>
-                        <div class="alert alert-light border small text-muted">
-                            <i class="bi bi-info-circle me-1"></i> Cliquez sur le bouton ci-dessous pour afficher le QR code dynamique aux étudiants dans la salle.
+                        <div class="alert alert-light border small text-muted py-2">
+                            <i class="bi bi-info-circle me-1"></i>
+                            Cliquez ci-dessous pour afficher le QR code dynamique aux étudiants dans la salle.
                         </div>
                     </div>
                     <a href="{{ route('cp.qr') }}" class="btn btn-primary w-100 py-2">
                         <i class="bi bi-qr-code me-1"></i> Ouvrir l'écran de projection QR
                     </a>
                 @else
-                    <div class="text-center py-4 my-auto">
+                    <div class="text-center py-4">
                         <i class="bi bi-moon-stars display-4 text-muted mb-3"></i>
                         <h6 class="fw-bold">Aucune séance ouverte</h6>
                         <p class="small text-muted mb-0">Le titulaire n'a pas encore ouvert les scans pour aujourd'hui.</p>
@@ -140,14 +141,19 @@
         </div>
     </div>
 
-    <!-- Derniers scans enregistrés (hauteur indépendante) -->
+    <!-- Derniers scans enregistrés -->
     <div class="col-lg-7">
-        <div class="card shadow-sm border-0">
-            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-                <h5 class="mb-0 fw-bold"><i class="bi bi-clock-history text-primary me-2"></i>Derniers scans</h5>
-                <a href="{{ route('cp.today') }}" class="btn btn-outline-secondary btn-sm">
-                    Voir tout <i class="bi bi-arrow-right"></i>
-                </a>
+        <div class="card-adminlte">
+            <div class="card-header">
+                <div class="card-title">
+                    <i class="bi bi-clock-history text-primary"></i>
+                    Derniers scans
+                </div>
+                <div class="card-tools">
+                    <a href="{{ route('cp.today') }}" class="btn btn-outline-secondary btn-sm">
+                        Voir tout <i class="bi bi-arrow-right"></i>
+                    </a>
+                </div>
             </div>
             <div class="card-body p-0">
                 <div class="table-responsive">
@@ -163,7 +169,7 @@
                         <tbody>
                             @forelse($todayAttendances as $att)
                                 <tr>
-                                    <td class="fw-bold">{{ $att->student->full_name }}</td>
+                                    <td class="fw-semibold">{{ $att->student->full_name }}</td>
                                     <td>{{ $att->arrived_at->format('H:i:s') }}</td>
                                     <td><span class="badge bg-light text-dark border">{{ $att->score }}/10</span></td>
                                     <td>

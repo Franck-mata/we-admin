@@ -47,7 +47,7 @@ class SessionController extends Controller
             if ($request->validated('action') === 'open_now') {
                 $session = $this->sessionStateService->openNow(
                     course: $course,
-                    creator: $request->user(),
+                    teacher: $request->user(),
                     startsAt: $startsAt,
                     endsAt: $endsAt
                 );
@@ -58,7 +58,7 @@ class SessionController extends Controller
 
             $session = $this->sessionStateService->schedule(
                 course: $course,
-                creator: $request->user(),
+                teacher: $request->user(),
                 opensAt: $opensAt ?? $startsAt,
                 startsAt: $startsAt,
                 endsAt: $endsAt

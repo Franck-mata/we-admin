@@ -89,87 +89,88 @@
     </div>
 </div>
 
-<!-- 5 Cartes de statistiques (tailles indépendantes) -->
+<!-- === ADMINLTE InfoBox : 5 indicateurs étudiant === -->
 <div class="row g-3 mb-4 align-items-start">
-    <!-- Moyenne /10 -->
+    <!-- InfoBox grande : Moyenne /10 + taux d'assiduité -->
     <div class="col-sm-6 col-xl-4">
-        <div class="card shadow-sm border-0">
-            <div class="card-body p-3 d-flex align-items-center justify-content-between">
-                <div>
-                    <div class="text-muted small fw-semibold text-uppercase">Moyenne /10</div>
-                    <div class="fs-2 fw-bold text-primary mt-1">{{ number_format($stats['average_score'], 1) }}/10</div>
-                    <div class="text-muted small">Taux d'assiduité : <strong>{{ $stats['attendance_rate'] }}%</strong></div>
-                </div>
-                <div class="rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center" style="width: 52px; height: 52px;">
-                    <i class="bi bi-trophy-fill fs-3"></i>
-                </div>
+        <div class="info-box">
+            <span class="info-box-icon bg-primary">
+                <i class="bi bi-trophy-fill"></i>
+            </span>
+            <div class="info-box-content">
+                <span class="info-box-text">Moyenne de ponctualité</span>
+                <span class="info-box-number">{{ number_format($stats['average_score'], 1) }}<small style="font-size: 1rem; font-weight: 500;">/10</small></span>
+                <span class="info-box-sub">Taux d'assiduité : <strong>{{ $stats['attendance_rate'] }}%</strong></span>
             </div>
         </div>
     </div>
 
-    <!-- À l'heure -->
+    <!-- InfoBox : À l'heure -->
     <div class="col-sm-6 col-xl-2">
-        <div class="card shadow-sm border-0">
-            <div class="card-body p-3">
-                <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="text-muted small fw-semibold text-uppercase">À l'heure</span>
-                    <i class="bi bi-check-circle-fill text-success"></i>
-                </div>
-                <div class="fs-3 fw-bold text-success">{{ $stats['on_time_count'] }}</div>
-                <div class="text-muted small" style="font-size: 0.75rem;">Cote : 10/10</div>
+        <div class="info-box">
+            <span class="info-box-icon bg-success" style="width: 65px; min-width: 65px; font-size: 1.4rem;">
+                <i class="bi bi-check-circle-fill"></i>
+            </span>
+            <div class="info-box-content">
+                <span class="info-box-text">À l'heure</span>
+                <span class="info-box-number" style="font-size: 1.3rem; color: var(--bs-success-text-emphasis, #0a5c36);">{{ $stats['on_time_count'] }}</span>
+                <span class="info-box-sub">Cote : 10/10</span>
             </div>
         </div>
     </div>
 
-    <!-- Retards -->
+    <!-- InfoBox : En retard -->
     <div class="col-sm-6 col-xl-2">
-        <div class="card shadow-sm border-0">
-            <div class="card-body p-3">
-                <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="text-muted small fw-semibold text-uppercase">En retard</span>
-                    <i class="bi bi-clock-history text-warning"></i>
-                </div>
-                <div class="fs-3 fw-bold text-warning">{{ $stats['late_count'] }}</div>
-                <div class="text-muted small" style="font-size: 0.75rem;">Cote &lt; 10</div>
+        <div class="info-box">
+            <span class="info-box-icon bg-warning" style="width: 65px; min-width: 65px; font-size: 1.4rem;">
+                <i class="bi bi-clock-history"></i>
+            </span>
+            <div class="info-box-content">
+                <span class="info-box-text">En retard</span>
+                <span class="info-box-number" style="font-size: 1.3rem; color: var(--bs-warning-text-emphasis, #997404);">{{ $stats['late_count'] }}</span>
+                <span class="info-box-sub">Cote &lt; 10</span>
             </div>
         </div>
     </div>
 
-    <!-- Absences justifiées -->
+    <!-- InfoBox : Justifiées -->
     <div class="col-sm-6 col-xl-2">
-        <div class="card shadow-sm border-0">
-            <div class="card-body p-3">
-                <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="text-muted small fw-semibold text-uppercase">Justifiées</span>
-                    <i class="bi bi-file-earmark-medical text-info"></i>
-                </div>
-                <div class="fs-3 fw-bold text-info">{{ $stats['justified_count'] }}</div>
-                <div class="text-muted small" style="font-size: 0.75rem;">Neutres (RM-19)</div>
+        <div class="info-box">
+            <span class="info-box-icon bg-info" style="width: 65px; min-width: 65px; font-size: 1.4rem;">
+                <i class="bi bi-file-earmark-medical"></i>
+            </span>
+            <div class="info-box-content">
+                <span class="info-box-text">Justifiées</span>
+                <span class="info-box-number" style="font-size: 1.3rem; color: var(--bs-info-text-emphasis, #055160);">{{ $stats['justified_count'] }}</span>
+                <span class="info-box-sub">Neutres (RM-19)</span>
             </div>
         </div>
     </div>
 
-    <!-- Absences non justifiées -->
+    <!-- InfoBox : Non justifiées -->
     <div class="col-sm-6 col-xl-2">
-        <div class="card shadow-sm border-0">
-            <div class="card-body p-3">
-                <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="text-muted small fw-semibold text-uppercase">Non justifiées</span>
-                    <i class="bi bi-x-circle text-danger"></i>
-                </div>
-                <div class="fs-3 fw-bold text-danger">{{ $stats['unjustified_count'] }}</div>
-                <div class="text-muted small" style="font-size: 0.75rem;">Pèsent 0 (RM-13)</div>
+        <div class="info-box">
+            <span class="info-box-icon bg-danger" style="width: 65px; min-width: 65px; font-size: 1.4rem;">
+                <i class="bi bi-x-circle"></i>
+            </span>
+            <div class="info-box-content">
+                <span class="info-box-text">Non justifiées</span>
+                <span class="info-box-number" style="font-size: 1.3rem; color: var(--bs-danger-text-emphasis, #842029);">{{ $stats['unjustified_count'] }}</span>
+                <span class="info-box-sub">Pèsent 0 (RM-13)</span>
             </div>
         </div>
     </div>
 </div>
 
 <div class="row g-4 align-items-start">
-    <!-- Graphique d'évolution des cotes (hauteur indépendante) -->
+    <!-- AdminLTE Card : Évolution des cotes -->
     <div class="col-lg-8">
-        <div class="card shadow-sm border-0">
-            <div class="card-header bg-white py-3 border-0">
-                <h6 class="mb-0 fw-bold"><i class="bi bi-graph-up text-primary me-2"></i>Évolution de mes cotes de présence</h6>
+        <div class="card-adminlte">
+            <div class="card-header">
+                <div class="card-title">
+                    <i class="bi bi-graph-up text-primary"></i>
+                    Évolution de mes cotes de présence
+                </div>
             </div>
             <div class="card-body">
                 @if(count($stats['history']) > 0)
@@ -186,11 +187,14 @@
         </div>
     </div>
 
-    <!-- Répartition globale (Camembert / Anneau) (hauteur indépendante) -->
+    <!-- AdminLTE Card : Répartition globale -->
     <div class="col-lg-4">
-        <div class="card shadow-sm border-0">
-            <div class="card-header bg-white py-3 border-0">
-                <h6 class="mb-0 fw-bold"><i class="bi bi-pie-chart text-primary me-2"></i>Répartition de mes séances</h6>
+        <div class="card-adminlte">
+            <div class="card-header">
+                <div class="card-title">
+                    <i class="bi bi-pie-chart text-primary"></i>
+                    Répartition de mes séances
+                </div>
             </div>
             <div class="card-body d-flex flex-column justify-content-center">
                 @if($stats['counted_sessions'] > 0 || $stats['justified_count'] > 0)

@@ -104,109 +104,96 @@
     </div>
 </div>
 
-<!-- Synthèse des 4 indicateurs clés (tailles indépendantes) -->
+<!-- === ADMINLTE SmallBox : 4 indicateurs clés du titulaire === -->
 <div class="row g-3 mb-4 align-items-start">
-    <!-- Présences confirmées -->
+    <!-- SmallBox 1 : Présences confirmées -->
     <div class="col-sm-6 col-xl-3">
-        <div class="card shadow-sm border-0">
-            <div class="card-body p-3 d-flex align-items-center justify-content-between">
-                <div>
-                    <div class="text-muted small fw-semibold text-uppercase">Présences confirmées</div>
-                    <div class="fs-2 fw-bold text-success mt-1">{{ $todayStats['confirmed_count'] }}</div>
-                    <div class="small text-muted">{{ $todayStats['on_time_count'] }} à l'heure</div>
-                </div>
-                <div class="rounded-circle bg-success-subtle text-success d-flex align-items-center justify-content-center" style="width: 52px; height: 52px;">
-                    <i class="bi bi-person-check-fill fs-3"></i>
-                </div>
+        <a href="{{ route('teacher.today') }}" class="small-box text-bg-success d-block text-decoration-none">
+            <div class="inner">
+                <h3>{{ $todayStats['confirmed_count'] }}</h3>
+                <p>Présences confirmées</p>
+                <span class="small-box-sub">{{ $todayStats['on_time_count'] }} à l'heure · séance du jour</span>
             </div>
+            <i class="bi bi-person-check-fill small-box-icon"></i>
+            <span class="small-box-footer">
+                Ouvrir l'appel <i class="bi bi-arrow-right-circle"></i>
+            </span>
+        </a>
+    </div>
+
+    <!-- SmallBox 2 : Scans en attente -->
+    <div class="col-sm-6 col-xl-3">
+        <div class="small-box text-bg-warning">
+            <div class="inner">
+                <h3>{{ $todayStats['pending_count'] }}</h3>
+                <p>Scans en attente</p>
+                <span class="small-box-sub">À valider lors de l'appel nominal</span>
+            </div>
+            <i class="bi bi-hourglass-split small-box-icon"></i>
         </div>
     </div>
 
-    <!-- Scans en attente -->
+    <!-- SmallBox 3 : Taux moyen global -->
     <div class="col-sm-6 col-xl-3">
-        <div class="card shadow-sm border-0">
-            <div class="card-body p-3 d-flex align-items-center justify-content-between">
-                <div>
-                    <div class="text-muted small fw-semibold text-uppercase">Scans en attente</div>
-                    <div class="fs-2 fw-bold text-warning mt-1">{{ $todayStats['pending_count'] }}</div>
-                    <div class="small text-muted">À valider lors de l'appel</div>
-                </div>
-                <div class="rounded-circle bg-warning-subtle text-warning d-flex align-items-center justify-content-center" style="width: 52px; height: 52px;">
-                    <i class="bi bi-hourglass-split fs-3"></i>
-                </div>
+        <div class="small-box text-bg-info">
+            <div class="inner">
+                <h3>{{ $averageAttendanceRate }}<sup style="font-size: 1.1rem;">%</sup></h3>
+                <p>Taux moyen global</p>
+                <span class="small-box-sub">{{ $totalStudentsCount }} étudiants inscrits</span>
             </div>
+            <i class="bi bi-pie-chart-fill small-box-icon"></i>
         </div>
     </div>
 
-    <!-- Taux moyen global -->
+    <!-- SmallBox 4 : Cote moyenne du jour -->
     <div class="col-sm-6 col-xl-3">
-        <div class="card shadow-sm border-0">
-            <div class="card-body p-3 d-flex align-items-center justify-content-between">
-                <div>
-                    <div class="text-muted small fw-semibold text-uppercase">Taux moyen global</div>
-                    <div class="fs-2 fw-bold text-info mt-1">{{ $averageAttendanceRate }}%</div>
-                    <div class="small text-muted">{{ $totalStudentsCount }} inscrits au cours</div>
-                </div>
-                <div class="rounded-circle bg-info-subtle text-info d-flex align-items-center justify-content-center" style="width: 52px; height: 52px;">
-                    <i class="bi bi-pie-chart-fill fs-3"></i>
-                </div>
+        <div class="small-box text-bg-primary">
+            <div class="inner">
+                <h3>{{ number_format($todayStats['average_score'], 1) }}<sup style="font-size: 1.1rem;">/10</sup></h3>
+                <p>Cote moyenne du jour</p>
+                <span class="small-box-sub">{{ $todayStats['late_count'] }} retard(s) noté(s)</span>
             </div>
-        </div>
-    </div>
-
-    <!-- Cote moyenne du jour -->
-    <div class="col-sm-6 col-xl-3">
-        <div class="card shadow-sm border-0">
-            <div class="card-body p-3 d-flex align-items-center justify-content-between">
-                <div>
-                    <div class="text-muted small fw-semibold text-uppercase">Cote moyenne du jour</div>
-                    <div class="fs-2 fw-bold text-primary mt-1">{{ number_format($todayStats['average_score'], 1) }}/10</div>
-                    <div class="small text-muted">{{ $todayStats['late_count'] }} retard(s) noté(s)</div>
-                </div>
-                <div class="rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center" style="width: 52px; height: 52px;">
-                    <i class="bi bi-award-fill fs-3"></i>
-                </div>
-            </div>
+            <i class="bi bi-award-fill small-box-icon"></i>
         </div>
     </div>
 </div>
 
-<!-- Section Graphiques & Diagrammes (Synthèse visuelle, hauteurs indépendantes) -->
+<!-- === Section Graphiques (AdminLTE Card style, hauteurs indépendantes) === -->
 <div class="row g-4 mb-4 align-items-start">
-    <!-- Diagramme circulaire / Donut : Synthèse de la séance du jour -->
+    <!-- Donut : Synthèse de la séance du jour -->
     <div class="col-lg-4">
-        <div class="card shadow-sm border-0">
-            <div class="card-header bg-white py-3 border-0">
-                <h6 class="mb-0 fw-bold"><i class="bi bi-pie-chart text-primary me-2"></i>Synthèse de la séance</h6>
+        <div class="card-adminlte">
+            <div class="card-header">
+                <div class="card-title">
+                    <i class="bi bi-pie-chart text-primary"></i>
+                    Synthèse de la séance
+                </div>
             </div>
-            <div class="card-body d-flex flex-column align-items-center justify-content-center p-3">
+            <div class="card-body d-flex flex-column align-items-center p-3">
                 @php
                     $absentsToday = max(0, $totalStudentsCount - $todayStats['confirmed_count'] - $todayStats['pending_count']);
-                    $hasSessionData = ($todayStats['confirmed_count'] + $todayStats['pending_count']) > 0;
                 @endphp
-
                 <div style="position: relative; height: 210px; width: 100%;">
                     <canvas id="todayStatusDonut"></canvas>
                 </div>
-
-                <!-- Légende descriptive sous le diagramme -->
+                <!-- Légende sous le donut -->
                 <div class="w-100 mt-3 pt-3 border-top">
                     <div class="row g-2 text-center small">
                         <div class="col-6 col-sm-3">
                             <span class="d-block fw-bold text-success">{{ $todayStats['on_time_count'] }}</span>
-                            <span class="text-muted" style="font-size: 0.75rem;">À l'heure</span>
+                            <span class="text-muted" style="font-size: 0.72rem;">À l'heure</span>
                         </div>
                         <div class="col-6 col-sm-3">
                             <span class="d-block fw-bold text-warning">{{ $todayStats['late_count'] }}</span>
-                            <span class="text-muted" style="font-size: 0.75rem;">Retards</span>
+                            <span class="text-muted" style="font-size: 0.72rem;">Retards</span>
                         </div>
                         <div class="col-6 col-sm-3">
                             <span class="d-block fw-bold text-info">{{ $todayStats['pending_count'] }}</span>
-                            <span class="text-muted" style="font-size: 0.75rem;">En attente</span>
+                            <span class="text-muted" style="font-size: 0.72rem;">En attente</span>
                         </div>
                         <div class="col-6 col-sm-3">
                             <span class="d-block fw-bold text-secondary">{{ $absentsToday }}</span>
-                            <span class="text-muted" style="font-size: 0.75rem;">Non émargés</span>
+                            <span class="text-muted" style="font-size: 0.72rem;">Non émargés</span>
                         </div>
                     </div>
                 </div>
@@ -214,12 +201,17 @@
         </div>
     </div>
 
-    <!-- Évolution de la présence par séance (courbe, hauteur indépendante) -->
+    <!-- Courbe : Évolution du nombre de présents par séance -->
     <div class="col-lg-8">
-        <div class="card shadow-sm border-0">
-            <div class="card-header bg-white py-3 border-0 d-flex justify-content-between align-items-center">
-                <h6 class="mb-0 fw-bold"><i class="bi bi-graph-up text-primary me-2"></i>Évolution du nombre de présents par séance</h6>
-                <span class="badge bg-light text-muted border">Historique séances</span>
+        <div class="card-adminlte">
+            <div class="card-header">
+                <div class="card-title">
+                    <i class="bi bi-graph-up text-primary"></i>
+                    Évolution des présences par séance
+                </div>
+                <div class="card-tools">
+                    <span class="badge bg-light text-muted border">Historique</span>
+                </div>
             </div>
             <div class="card-body">
                 @if($sessionTrend->count() > 0)
@@ -229,7 +221,7 @@
                 @else
                     <div class="text-center py-5 text-muted">
                         <i class="bi bi-bar-chart fs-1 d-block mb-2 text-secondary opacity-50"></i>
-                        Les données d'évolution s'afficheront ici après la première séance terminée.
+                        Les données s'afficheront après la première séance terminée.
                     </div>
                 @endif
             </div>
@@ -237,68 +229,84 @@
     </div>
 </div>
 
-<!-- Classement des étudiants les plus réguliers (Top 5 - RM-14) : sans colonnes Rang ni Absences -->
-<div class="card shadow-sm border-0 mb-4">
-    <div class="card-header bg-white py-3 border-0 d-flex justify-content-between align-items-center">
-        <div>
-            <h6 class="mb-0 fw-bold"><i class="bi bi-trophy-fill text-warning me-2"></i>Étudiants les plus réguliers</h6>
-            <small class="text-muted">Top assiduité et ponctualité sur l'ensemble des séances</small>
+<!-- === Classement étudiants les plus réguliers (AdminLTE Card) === -->
+<div class="card-adminlte mb-4">
+    <div class="card-header">
+        <div class="card-title">
+            <i class="bi bi-trophy-fill text-warning"></i>
+            Étudiants les plus réguliers
+            <small class="text-muted fw-normal ms-2" style="font-size: 0.78rem;">Top assiduité — toutes séances confondues</small>
         </div>
-        <a href="{{ route('teacher.students.index') }}" class="btn btn-outline-primary btn-sm">
-            Voir tous les étudiants <i class="bi bi-arrow-right"></i>
-        </a>
+        <div class="card-tools">
+            <a href="{{ route('teacher.students.index') }}" class="btn btn-outline-primary btn-sm">
+                Voir tous <i class="bi bi-arrow-right"></i>
+            </a>
+        </div>
     </div>
     <div class="card-body p-0">
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
                 <thead class="table-light">
                     <tr>
-                        <th class="ps-3">Étudiant</th>
+                        <th class="ps-3">#</th>
+                        <th>Étudiant</th>
                         <th>Taux de présence</th>
-                        <th>Moyenne ponctualité</th>
-                        <th>Séances à l'heure</th>
-                        <th>Séances en retard</th>
+                        <th>Moy. ponctualité</th>
+                        <th>À l'heure</th>
+                        <th>En retard</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @forelse($topStudents as $row)
+                    @forelse($topStudents as $i => $row)
                         <tr>
-                            <td class="ps-3">
+                            <td class="ps-3 text-muted fw-bold" style="width: 40px;">
+                                @if($i === 0)
+                                    <i class="bi bi-trophy-fill text-warning"></i>
+                                @elseif($i === 1)
+                                    <i class="bi bi-trophy-fill text-secondary"></i>
+                                @elseif($i === 2)
+                                    <i class="bi bi-trophy-fill" style="color: #cd7f32;"></i>
+                                @else
+                                    {{ $i + 1 }}
+                                @endif
+                            </td>
+                            <td>
                                 <div class="d-flex align-items-center gap-2">
-                                    <div class="rounded-circle bg-light border d-flex align-items-center justify-content-center text-primary fw-bold" style="width: 36px; height: 36px; font-size: 0.85rem;">
+                                    <div class="rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center fw-bold" style="width: 34px; height: 34px; font-size: 0.82rem; flex-shrink: 0;">
                                         {{ mb_substr($row['student']->first_name, 0, 1) }}{{ mb_substr($row['student']->last_name, 0, 1) }}
                                     </div>
                                     <div>
-                                        <div class="fw-bold text-dark">{{ $row['student']->full_name }}</div>
-                                        <div class="text-muted small" style="font-size: 0.75rem;">{{ $row['student']->user?->email ?? 'Étudiant inscrit' }}</div>
+                                        <div class="fw-semibold text-dark">{{ $row['student']->full_name }}</div>
+                                        <div class="text-muted" style="font-size: 0.72rem;">{{ $row['student']->user?->email ?? 'Étudiant inscrit' }}</div>
                                     </div>
                                 </div>
                             </td>
                             <td>
                                 <div class="d-flex align-items-center gap-2">
-                                    <div class="progress flex-grow-1" style="height: 6px; width: 80px;">
+                                    <div class="progress" style="height: 6px; width: 70px; flex-shrink: 0;">
                                         <div class="progress-bar bg-success" role="progressbar" style="width: {{ $row['stats']['attendance_rate'] }}%"></div>
                                     </div>
-                                    <span class="badge bg-success-subtle text-success fw-bold">{{ $row['stats']['attendance_rate'] }}%</span>
+                                    <span class="badge bg-success-subtle text-success fw-bold border border-success-subtle">{{ $row['stats']['attendance_rate'] }}%</span>
                                 </div>
                             </td>
                             <td>
-                                <span class="fw-bold text-primary fs-6">{{ number_format($row['stats']['average_score'], 1) }}</span><span class="text-muted small">/10</span>
+                                <span class="fw-bold text-primary">{{ number_format($row['stats']['average_score'], 1) }}</span>
+                                <span class="text-muted small">/10</span>
                             </td>
                             <td>
-                                <span class="badge bg-light text-success border border-success-subtle px-2 py-1">
+                                <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
                                     <i class="bi bi-check-circle me-1"></i>{{ $row['stats']['on_time_count'] }}
                                 </span>
                             </td>
                             <td>
-                                <span class="badge bg-light text-warning border border-warning-subtle px-2 py-1">
+                                <span class="badge bg-warning-subtle text-warning border border-warning-subtle px-2 py-1">
                                     <i class="bi bi-clock-history me-1"></i>{{ $row['stats']['late_count'] }}
                                 </span>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="text-center py-4 text-muted">
+                            <td colspan="6" class="text-center py-4 text-muted">
                                 <i class="bi bi-people d-block fs-3 mb-2 opacity-50"></i>
                                 Aucun étudiant inscrit pour le moment.
                             </td>

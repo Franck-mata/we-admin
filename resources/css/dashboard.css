@@ -70,6 +70,193 @@
     height: 300px;
 }
 
+/* ============================================================
+ * AdminLTE 4 - SmallBox (traduit en Bootstrap 5 pur)
+ * Utilisé sur les dashboards Titulaire et CP
+ * ============================================================ */
+.small-box {
+    border-radius: 0.375rem;
+    position: relative;
+    display: block;
+    margin-bottom: 1rem;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .12), 0 1px 2px rgba(0, 0, 0, .08);
+    overflow: hidden;
+    color: #fff;
+    text-decoration: none;
+}
+
+.small-box > .inner {
+    padding: 14px 14px 10px;
+}
+
+.small-box h3 {
+    font-size: 2rem;
+    font-weight: 700;
+    margin: 0 0 6px;
+    padding: 0;
+    white-space: nowrap;
+    line-height: 1;
+}
+
+.small-box p {
+    font-size: 0.9rem;
+    margin-bottom: 0;
+    font-weight: 500;
+    opacity: 0.95;
+}
+
+.small-box .small-box-sub {
+    font-size: 0.75rem;
+    opacity: 0.8;
+    margin-top: 2px;
+    display: block;
+}
+
+.small-box-icon {
+    position: absolute;
+    inset-block-end: 8px;
+    inset-inline-end: 14px;
+    font-size: 3.5rem;
+    color: rgba(0, 0, 0, .18);
+    line-height: 1;
+    pointer-events: none;
+}
+
+.small-box-footer {
+    background-color: rgba(0, 0, 0, .12);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    padding: 5px 10px;
+    text-align: center;
+    text-decoration: none;
+    color: rgba(255, 255, 255, .88);
+    font-size: 0.82rem;
+    transition: background-color 0.15s ease;
+}
+
+.small-box-footer:hover {
+    background-color: rgba(0, 0, 0, .22);
+    color: #fff;
+}
+
+/* ============================================================
+ * AdminLTE 4 - InfoBox (traduit en Bootstrap 5 pur)
+ * Utilisé sur les dashboards CP et Étudiant
+ * ============================================================ */
+.info-box {
+    display: flex;
+    min-height: 78px;
+    background: var(--bs-body-bg, #fff);
+    border-radius: 0.375rem;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .10), 0 1px 2px rgba(0, 0, 0, .06);
+    margin-bottom: 1rem;
+    overflow: hidden;
+}
+
+.info-box-icon {
+    width: 80px;
+    min-width: 80px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.75rem;
+    border-radius: 0.375rem 0 0 0.375rem;
+    color: #fff;
+}
+
+.info-box-content {
+    flex: 1;
+    padding: 8px 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+}
+
+.info-box-text {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .03em;
+    color: var(--bs-secondary-color, #6c757d);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.info-box-number {
+    display: block;
+    font-weight: 700;
+    font-size: 1.5rem;
+    color: var(--bs-body-color, #212529);
+    line-height: 1.1;
+    margin-top: 2px;
+}
+
+.info-box-sub {
+    font-size: 0.72rem;
+    color: var(--bs-secondary-color, #6c757d);
+    margin-top: 2px;
+}
+
+/* ============================================================
+ * AdminLTE 4 - Card avec barre de titre colorée (card-primary…)
+ * ============================================================ */
+.card-adminlte {
+    border: none;
+    border-radius: 0.375rem;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .10), 0 1px 2px rgba(0, 0, 0, .06);
+    margin-bottom: 1rem;
+}
+
+.card-adminlte .card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.65rem 1rem;
+    background: #fff;
+    border-bottom: 1px solid rgba(0, 0, 0, .06);
+    border-radius: 0.375rem 0.375rem 0 0;
+    font-weight: 600;
+    font-size: 0.95rem;
+}
+
+.card-adminlte .card-header .card-title {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 600;
+}
+
+.card-adminlte .card-header .card-tools {
+    display: flex;
+    gap: 0.25rem;
+    align-items: center;
+}
+
+.card-adminlte .card-body {
+    padding: 1rem;
+}
+
+.card-adminlte .card-footer {
+    padding: 0.5rem 1rem;
+    background: rgba(0, 0, 0, .02);
+    border-top: 1px solid rgba(0, 0, 0, .06);
+    font-size: 0.82rem;
+}
+
+/* Bordure colorée gauche selon thème */
+.card-adminlte.border-left-primary  { border-left: 3px solid var(--bs-primary); }
+.card-adminlte.border-left-success  { border-left: 3px solid var(--bs-success); }
+.card-adminlte.border-left-warning  { border-left: 3px solid var(--bs-warning); }
+.card-adminlte.border-left-danger   { border-left: 3px solid var(--bs-danger); }
+.card-adminlte.border-left-info     { border-left: 3px solid var(--bs-info); }
+
 /* Sidebar réduit / compact sur Desktop (>= 992px) */
 @media (min-width: 992px) {
     .main-sidebar {
