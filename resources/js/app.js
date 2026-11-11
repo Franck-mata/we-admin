@@ -58,23 +58,24 @@ document.addEventListener('DOMContentLoaded', () => {
     // 1. Appliquer le hachage d'URL dans la barre d'adresse
     applyAddressBarHash();
 
-    // 2. Gestion dynamique du Sidebar (Hamburger) & Responsive
+    // 2. Gestion dynamique du Sidebar (Hamburger) & Responsive (Android, iOS & Desktop)
     const sidebarToggle = document.querySelector('[data-widget="pushmenu"], #sidebarToggle');
     const backdrop = document.querySelector('.sidebar-backdrop');
     const isDesktop = () => window.innerWidth >= 992;
 
-    // Restaurer l'état réduit du sidebar sur Desktop si mémorisé
-    if (isDesktop() && localStorage.getItem('weadmin_sidebar_collapsed') === 'true') {
-        document.body.classList.add('sidebar-collapsed');
+    // Restaurer l'état masqué du sidebar sur Desktop si mémorisé
+    if (isDesktop() && localStorage.getItem('weadmin_sidebar_hidden') === 'true') {
+        document.body.classList.add('sidebar-hidden');
     }
 
     if (sidebarToggle) {
         sidebarToggle.addEventListener('click', (e) => {
             e.preventDefault();
+            e.stopPropagation();
             if (isDesktop()) {
-                document.body.classList.toggle('sidebar-collapsed');
-                const isCollapsed = document.body.classList.contains('sidebar-collapsed');
-                localStorage.setItem('weadmin_sidebar_collapsed', isCollapsed);
+                document.body.classList.toggle('sidebar-hidden');
+                const isHidden = document.body.classList.contains('sidebar-hidden');
+                localStorage.setItem('weadmin_sidebar_hidden', isHidden);
             } else {
                 document.body.classList.toggle('sidebar-open');
             }

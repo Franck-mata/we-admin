@@ -64,17 +64,17 @@ class SessionStateService
     public function openNow(
         Course $course,
         User $teacher,
-        ?Carbon $startsAt = null,
-        ?Carbon $endsAt = null
+        Carbon|\DateTimeInterface|null $startsAt = null,
+        Carbon|\DateTimeInterface|null $endsAt = null
     ): ClassSession {
         $now = Carbon::now();
         $opensAt = $now->copy();
 
         // Si starts_at n'est pas spécifié, on prend l'heure courante
-        $startsAt = $startsAt ?: $now->copy();
+        $startsAt = $startsAt ? Carbon::instance($startsAt) : $now->copy();
 
         // Par défaut, durée officielle du cours de 4 heures (ex: 8h-12h)
-        $endsAt = $endsAt ?: $startsAt->copy()->addHours(4);
+        $endsAt = $endsAt ? Carbon::instance($endsAt) : $startsAt->copy()->addHours(4);
 
         $this->ensureNoOverlappingOpenSession($course, $opensAt, $endsAt);
 
@@ -98,10 +98,14 @@ class SessionStateService
     public function schedule(
         Course $course,
         User $teacher,
-        Carbon $opensAt,
-        Carbon $startsAt,
-        Carbon $endsAt
+        Carbon|\DateTimeInterface $opensAt,
+        Carbon|\DateTimeInterface $startsAt,
+        Carbon|\DateTimeInterface $endsAt
     ): ClassSession {
+        $opensAt = Carbon::instance($opensAt);
+        $startsAt = Carbon::instance($startsAt);
+        $endsAt = Carbon::instance($endsAt);
+
         if ($opensAt->gt($startsAt)) {
             throw ValidationException::withMessages([
                 'opens_at' => "L'heure d'ouverture des scans doit être antérieure ou égale au début officiel du cours.",
@@ -155,7 +159,7 @@ class SessionStateService
      *
      * @throws ValidationException
      */
-    protected function ensureNoOverlappingOpenSession(Course $course, Carbon $opensAt, Carbon $endsAt): void
+    protected function ensureNoOverlappingOpenSession(Course $course, Carbon|\DateTimeInterface $opensAt, Carbon|\DateTimeInterface $endsAt): void
     {
         $overlapping = ClassSession::where('course_id', $course->id)
             ->where('status', '!=', 'cancelled')

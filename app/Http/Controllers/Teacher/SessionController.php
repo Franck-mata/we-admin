@@ -7,8 +7,8 @@ use App\Http\Requests\Teacher\StoreSessionRequest;
 use App\Models\ClassSession;
 use App\Models\Course;
 use App\Services\SessionStateService;
-use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 

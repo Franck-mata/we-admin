@@ -38,23 +38,27 @@ require __DIR__.'/core/vendor/autoload.php';
 
 `$app = require_once __DIR__.'/core/bootstrap/app.php';
 
+`$app->usePublicPath(__DIR__);
+
 `$app->handleRequest(Request::capture());
 "@
 Set-Content -Path "$htdocsDir/index.php" -Value $indexPhp -Encoding UTF8
 
-# Creation du .htaccess racine
+# Creation du .htaccess racine compatible InfinityFree
 $rootHtaccess = @"
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
-    # Forcer HTTPS si supporte
-    RewriteCond %{HTTPS} off
-    RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+    # Handle Authorization Header
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 
-    # Interdire acces aux fichiers caches
-    RewriteRule (^|/)\.(?!well-known) - [F]
+    # Redirect Trailing Slashes If Not A Folder...
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_URI} (.+)/$
+    RewriteRule ^ %1 [L,R=301]
 
-    # Redirection vers index.php
+    # Send Requests To Front Controller (Laravel)...
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
@@ -70,6 +74,10 @@ foreach ($folder in $coreFolders) {
     }
 }
 Copy-Item "artisan" $coreDir
+Copy-Item "composer.json" $coreDir
+if (Test-Path "composer.lock") {
+    Copy-Item "composer.lock" $coreDir
+}
 
 # Creation du .htaccess dans core/ pour bloquer tout acces web
 $denyHtaccess = @"
@@ -95,7 +103,11 @@ if (Test-Path "$coreDir/storage/logs") {
     Remove-Item -Recurse -Force "$coreDir/storage/logs/*" -ErrorAction SilentlyContinue
 }
 
-Copy-Item "database/schema-mysql.sql" "$releaseDir/schema-mysql.sql"
+if (Test-Path "database/Weadmin_db.sql") {
+    Copy-Item "database/Weadmin_db.sql" "$releaseDir/schema-mysql.sql"
+} elseif (Test-Path "database/schema-mysql.sql") {
+    Copy-Item "database/schema-mysql.sql" "$releaseDir/schema-mysql.sql"
+}
 Copy-Item ".env.example" "$releaseDir/.env.production"
 
 Write-Host "=== Generation terminee avec succes dans le dossier $releaseDir/ ===" -ForegroundColor Green

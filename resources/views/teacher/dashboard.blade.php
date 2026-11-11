@@ -42,36 +42,6 @@
 @endsection
 
 @section('content')
-<!-- En-tête du cours et promotion -->
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3 bg-white p-3 rounded shadow-sm border-0">
-    <div class="d-flex align-items-center gap-3">
-        <div class="rounded-3 bg-primary-subtle text-primary p-3 d-flex align-items-center justify-content-center" style="width: 54px; height: 54px;">
-            <i class="bi bi-mortarboard-fill fs-3"></i>
-        </div>
-        <div>
-            <div class="d-flex align-items-center gap-2 flex-wrap">
-                <h5 class="fw-bold text-dark mb-0">{{ $course?->title ?? 'Programmation Web & Bases de Données' }}</h5>
-                <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">
-                    {{ $course?->code ?? 'DEV-301' }}
-                </span>
-            </div>
-            <div class="text-muted small mt-1">
-                <i class="bi bi-people me-1"></i> Promotion : <strong class="text-dark">{{ $course?->promotion ?? 'L2 LMD Génie Logiciel' }}</strong>
-                &bull; <i class="bi bi-calendar3 ms-1 me-1"></i> Année : <strong>{{ $course?->academic_year ?? '2025-2026' }}</strong>
-                &bull; <i class="bi bi-person-check ms-1 me-1"></i> <strong>{{ $totalStudentsCount }}</strong> étudiants inscrits
-            </div>
-        </div>
-    </div>
-    <div class="d-flex gap-2">
-        <a href="{{ route('teacher.settings.edit') }}" class="btn btn-outline-secondary btn-sm" title="Modifier les réglages du cours">
-            <i class="bi bi-gear-fill me-1"></i> Réglages
-        </a>
-        <a href="{{ route('profile.show') }}" class="btn btn-outline-primary btn-sm" title="Mon Profil">
-            <i class="bi bi-person-circle me-1"></i> Profil
-        </a>
-    </div>
-</div>
-
 <!-- Bannière d'état séance en direct -->
 <div class="row mb-4">
     <div class="col-12">

@@ -90,11 +90,6 @@
         <div class="d-flex flex-grow-1">
             <!-- Barre latérale sombre -->
             <aside class="main-sidebar">
-                <a href="{{ $homeUrl }}" class="brand-link d-flex align-items-center">
-                    <img src="{{ asset('images/logo.png') }}" alt="Logo WeAdmin" class="me-2" style="width: 28px; height: 28px; object-fit: contain;">
-                    <span class="brand-text"><b>We</b>Admin</span>
-                </a>
-
                 <div class="p-3 border-bottom border-secondary d-flex align-items-center">
                     <div class="me-2 user-panel-icon">
                         <i class="bi bi-person-badge fs-3 text-light"></i>
