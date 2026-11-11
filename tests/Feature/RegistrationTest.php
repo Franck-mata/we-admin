@@ -27,12 +27,10 @@ class RegistrationTest extends TestCase
     }
 
     /**
-     * Vérifie qu'un étudiant peut s'inscrire et reçoit la notification de vérification d'e-mail.
+     * Vérifie qu'un étudiant peut s'inscrire et est activé directement sans bloquer sur l'e-mail.
      */
     public function test_students_can_register_and_receive_verification_notification(): void
     {
-        Notification::fake();
-
         $response = $this->post('/register', [
             'last_name' => 'MUKENDI',
             'middle_name' => 'KABANGA',
@@ -43,14 +41,12 @@ class RegistrationTest extends TestCase
         ]);
 
         $this->assertAuthenticated();
-        $response->assertRedirect('/email/verify');
+        $response->assertRedirect('/student/dashboard');
 
         $user = User::where('email', 'jeanpaul@isipa.cd')->first();
         $this->assertNotNull($user);
         $this->assertEquals('student', $user->role);
-        $this->assertNull($user->email_verified_at);
-
-        Notification::assertSentTo($user, VerifyEmailNotification::class);
+        $this->assertNotNull($user->email_verified_at);
     }
 
     /**

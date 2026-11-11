@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Models\User;
-use Illuminate\Auth\Events\Registered;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -58,17 +57,15 @@ class AuthController extends Controller
             'first_name' => $request->input('first_name'),
             'email' => mb_strtolower((string) $request->input('email'), 'UTF-8'),
             'password' => Hash::make((string) $request->input('password')),
-            'email_verified_at' => null,
+            'email_verified_at' => now(), // Compte activé immédiatement sans confirmation d'e-mail
             'is_active' => true,
             'must_change_password' => false,
             'profile_confirmed_at' => now(),
         ]);
 
-        event(new Registered($user));
-
         Auth::login($user);
 
-        return redirect()->route('verification.notice')->with('status', 'Votre compte a été créé avec succès. Veuillez vérifier votre boîte de réception pour activer votre compte.');
+        return redirect()->route('student.dashboard')->with('status', 'Votre compte a été créé et activé avec succès. Bienvenue sur WeAdmin !');
     }
 
     /**
@@ -99,9 +96,9 @@ class AuthController extends Controller
             return redirect()->route('password.change');
         }
 
-        // 3. Vérification d'e-mail requise pour les étudiants
+        // 3. Activation automatique pour les étudiants (pas besoin de Brevo)
         if ($user->isStudent() && ! $user->hasVerifiedEmail()) {
-            return redirect()->route('verification.notice');
+            $user->markEmailAsVerified();
         }
 
         // 4. Redirection vers le tableau de bord respectif

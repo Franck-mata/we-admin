@@ -125,7 +125,8 @@ class AuthenticationTest extends TestCase
         ]);
 
         $this->assertAuthenticatedAs($student);
-        $response->assertRedirect('/email/verify');
+        $response->assertRedirect('/student/dashboard');
+        $this->assertTrue($student->fresh()->hasVerifiedEmail());
     }
 
     /**

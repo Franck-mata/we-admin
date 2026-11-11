@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Log;
 
 class User extends Authenticatable implements MustVerifyEmail
 {
@@ -85,7 +86,15 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function sendEmailVerificationNotification(): void
     {
-        $this->notify(new VerifyEmailNotification);
+        if ($this->hasVerifiedEmail()) {
+            return;
+        }
+
+        try {
+            $this->notify(new VerifyEmailNotification);
+        } catch (\Throwable $e) {
+            Log::warning('Email verification skipped: '.$e->getMessage());
+        }
     }
 
     /**
