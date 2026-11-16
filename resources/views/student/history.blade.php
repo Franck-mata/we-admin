@@ -24,7 +24,7 @@
 @section('content')
 <div class="card shadow-sm border-0">
     <div class="card-header bg-white py-3">
-        <h6 class="mb-0 fw-bold"><i class="bi bi-clock-history me-2"></i>Mes présences enregistrées</h6>
+        <h6 class="mb-0 fw-bold">Mes absences et présences</h6>
     </div>
     <div class="card-body p-0">
         <div class="table-responsive">
@@ -33,41 +33,76 @@
                     <tr>
                         <th>Date</th>
                         <th>Cours</th>
-                        <th>Heure d'arrivée</th>
-                        <th>Cote /10</th>
-                        <th>Statut</th>
+                        <th>Présence</th>
+                        <th>Absence</th>
+                        <th>Action</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @forelse($attendances as $att)
+                    @forelse($sessions as $session)
+                        @php
+                            $attendance = $session->attendances->first();
+                            $absenceAlert = $session->absenceJustifications->first();
+                        @endphp
                         <tr>
-                            <td class="fw-bold">{{ $att->arrived_at->translatedFormat('d F Y') }}</td>
-                            <td>{{ $att->classSession->course->title }}</td>
-                            <td>{{ $att->arrived_at->format('H:i:s') }}</td>
+                            <td class="fw-bold">{{ $session->starts_at->translatedFormat('d F Y') }}</td>
+                            <td>{{ $session->course->title }}</td>
                             <td>
-                                @if($att->status === 'confirmed')
-                                    <span class="badge bg-primary fs-6">{{ $att->score }}/10</span>
-                                @elseif($att->status === 'pending')
-                                    <span class="badge bg-warning text-dark border">Attente ({{ $att->score }}/10)</span>
+                                @if($session->closed_at === null)
+                                    @if($attendance?->status === 'confirmed')
+                                        <span class="badge bg-info text-dark">Présence en attente de clôture</span>
+                                    @elseif($attendance?->status === 'pending')
+                                        <span class="badge bg-warning text-dark">Présence en attente</span>
+                                    @else
+                                        <span class="text-muted">Appel en attente de clôture</span>
+                                    @endif
+                                @elseif($attendance?->status === 'confirmed')
+                                    <span class="badge bg-success">Présent · {{ $attendance->score }}/10</span>
+                                @elseif($attendance?->status === 'pending')
+                                    <span class="badge bg-warning text-dark">Présence en attente</span>
+                                @elseif($attendance?->status === 'cancelled')
+                                    <span class="badge bg-secondary">Scan annulé</span>
                                 @else
-                                    <span class="badge bg-danger">0/10 (Annulé)</span>
+                                    <span class="text-muted">—</span>
                                 @endif
                             </td>
                             <td>
-                                @if($att->status === 'confirmed')
-                                    <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Confirmé par le titulaire</span>
-                                @elseif($att->status === 'pending')
-                                    <span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split me-1"></i>En attente de confirmation</span>
+                                @if($absenceAlert?->status === 'pending')
+                                    <span class="badge bg-warning text-dark">Alerte en attente</span>
+                                @elseif($absenceAlert?->status === 'justified')
+                                    <span class="badge bg-info text-dark">
+                                        Justifiée{{ $absenceAlert->score !== null ? ' · '.$absenceAlert->score.'/10' : '' }}
+                                    </span>
+                                @elseif($absenceAlert?->status === 'rejected')
+                                    <span class="badge bg-danger">Alerte refusée</span>
+                                @elseif($session->closed_at === null)
+                                    <span class="text-muted">Absence non comptabilisée avant la clôture</span>
                                 @else
-                                    <span class="badge bg-secondary"><i class="bi bi-x-circle me-1"></i>Annulé</span>
+                                    <span class="text-muted">Non signalée</span>
+                                @endif
+                            </td>
+                            <td>
+                                @if((! $attendance || $attendance->status === 'cancelled') && $absenceAlert?->status !== 'pending' && $absenceAlert?->status !== 'justified')
+                                    <form class="absence-alert-form" action="{{ route('api.student.absence-alert.store', $session) }}" method="POST">
+                                        @csrf
+                                        <label class="visually-hidden" for="absence-reason-{{ $session->id }}">Motif de l'absence</label>
+                                        <textarea id="absence-reason-{{ $session->id }}" name="reason" class="form-control form-control-sm mb-2" rows="2" minlength="5" maxlength="1000" placeholder="Expliquez votre absence" required></textarea>
+                                        <button type="submit" class="btn btn-outline-primary btn-sm">Signaler cette absence</button>
+                                        <div class="small mt-1" role="status"></div>
+                                    </form>
+                                @elseif($absenceAlert?->status === 'pending' || $absenceAlert?->status === 'justified')
+                                    <span class="small text-muted">Demande déjà transmise</span>
+                                @elseif($attendance?->status === 'pending')
+                                    <span class="small text-muted">Présence en attente de validation</span>
+                                @else
+                                    <span class="small text-muted">—</span>
                                 @endif
                             </td>
                         </tr>
                     @empty
                         <tr>
                             <td colspan="5" class="text-center py-5 text-muted">
-                                <i class="bi bi-calendar-x fs-2 d-block mb-2 text-secondary"></i>
-                                Vous n'avez encore validé aucune présence.
+                                Aucune séance terminée depuis votre inscription.
                             </td>
                         </tr>
                     @endforelse
@@ -75,11 +110,45 @@
             </table>
         </div>
     </div>
-    @if($attendances instanceof \Illuminate\Pagination\LengthAwarePaginator && $attendances->hasPages())
+    @if($sessions instanceof \Illuminate\Pagination\LengthAwarePaginator && $sessions->hasPages())
         <div class="card-footer bg-white">
-            {{ $attendances->links() }}
+            {{ $sessions->links() }}
         </div>
     @endif
 </div>
 @endsection
 
+@push('scripts')
+    <script>
+        document.querySelectorAll('.absence-alert-form').forEach((form) => {
+            form.addEventListener('submit', async (event) => {
+                event.preventDefault();
+                const button = form.querySelector('button[type="submit"]');
+                const status = form.querySelector('[role="status"]');
+                button.disabled = true;
+                status.textContent = '';
+
+                try {
+                    const response = await fetch(form.action, {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': form.querySelector('input[name="_token"]').value,
+                        },
+                        body: new FormData(form),
+                    });
+                    const result = await response.json();
+
+                    if (! response.ok) {
+                        throw new Error(result.message || 'Impossible d’envoyer votre alerte.');
+                    }
+
+                    window.location.reload();
+                } catch (error) {
+                    status.textContent = error.message || 'Erreur réseau. Réessayez.';
+                    button.disabled = false;
+                }
+            });
+        });
+    </script>
+@endpush

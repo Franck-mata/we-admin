@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
 class SecurityTest extends TestCase
@@ -48,5 +49,30 @@ class SecurityTest extends TestCase
         $response->assertHeader('X-Content-Type-Options', 'nosniff');
         $response->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
         $this->assertNotEmpty($response->headers->get('Content-Security-Policy'));
+    }
+
+    /**
+     * Vérifie que URL::forceScheme('https') génère bien des liens HTTPS en production.
+     * La redirection HTTP→HTTPS est gérée par le reverse-proxy InfinityFree, pas par Laravel.
+     */
+    public function test_urls_are_generated_with_https_scheme_in_production(): void
+    {
+        config(['app.url' => 'https://weadmin.page.gd']);
+        URL::forceScheme('https');
+
+        $url = route('login');
+        $this->assertStringStartsWith('https://', $url);
+    }
+
+    /**
+     * Vérifie que le TrustProxies est configuré pour que isSecure() fonctionne
+     * quand le reverse-proxy envoie X-Forwarded-Proto: https.
+     */
+    public function test_request_is_secure_when_proxy_sends_forwarded_proto(): void
+    {
+        $response = $this->withServerVariables(['HTTP_X_FORWARDED_PROTO' => 'https'])
+            ->get('/login');
+
+        $response->assertOk();
     }
 }

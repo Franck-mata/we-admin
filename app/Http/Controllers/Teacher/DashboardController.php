@@ -1,3 +1,4 @@
+
 <?php
 
 namespace App\Http\Controllers\Teacher;
@@ -8,11 +9,13 @@ use App\Models\Attendance;
 use App\Models\ClassSession;
 use App\Models\Course;
 use App\Models\Student;
+use App\Models\User;
 use App\Services\SessionStateService;
 use App\Services\StatsService;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 class DashboardController extends Controller
 {
@@ -26,6 +29,7 @@ class DashboardController extends Controller
      */
     public function index(): View
     {
+        $this->syncStudents();
         $course = Course::first();
         $activeSession = $this->sessionStateService->getActiveOpenSession();
         $terminatedSessions = $this->statsService->getTerminatedSessions($course);
@@ -53,8 +57,9 @@ class DashboardController extends Controller
 
         // Taux de présence moyen global sur le cours
         $leaderboard = $this->statsService->getLeaderboard();
-        $averageAttendanceRate = $leaderboard->count() > 0
-            ? round($leaderboard->avg(fn ($row) => $row['stats']['attendance_rate']), 1)
+        $enrolledLeaderboard = $leaderboard->filter(fn ($row) => $row['student']->isEnrolled());
+        $averageAttendanceRate = $enrolledLeaderboard->count() > 0
+            ? round($enrolledLeaderboard->avg(fn ($row) => $row['stats']['attendance_rate']), 1)
             : 0.0;
 
         // Évolution de la présence par séance (courbe)
@@ -73,8 +78,21 @@ class DashboardController extends Controller
             'todayStats' => $todayStats,
             'averageAttendanceRate' => $averageAttendanceRate,
             'sessionTrend' => $sessionTrend,
-            'topStudents' => $leaderboard->take(5),
+            'topStudents' => $enrolledLeaderboard->take(5),
             'totalStudentsCount' => Student::whereNotNull('enrolled_at')->count(),
+            'pendingAbsenceAlertsCount' => AbsenceJustification::where('status', 'pending')->count(),
+        ]);
+    }
+
+    public function absenceAlerts(): View
+    {
+        $alerts = AbsenceJustification::with(['student', 'classSession.course'])
+            ->where('status', 'pending')
+            ->orderByDesc('created_at')
+            ->paginate(15);
+
+        return view('teacher.absence-alerts', [
+            'alerts' => $alerts,
         ]);
     }
 
@@ -86,6 +104,7 @@ class DashboardController extends Controller
         $activeSession = $this->sessionStateService->getActiveOpenSession();
         if (! $activeSession) {
             $activeSession = ClassSession::whereDate('starts_at', Carbon::today(config('app.timezone')))
+                ->where('status', '!=', 'cancelled')
                 ->orderByDesc('starts_at')
                 ->first();
         }
@@ -101,6 +120,7 @@ class DashboardController extends Controller
 
             $confirmedStudentIds = $attendances->where('status', 'confirmed')->pluck('student_id');
             $justified = AbsenceJustification::where('class_session_id', $activeSession->id)
+                ->whereIn('status', ['pending', 'justified', 'rejected'])
                 ->get()
                 ->keyBy('student_id');
 
@@ -110,7 +130,9 @@ class DashboardController extends Controller
                 ->get()
                 ->map(function ($st) use ($justified) {
                     $justif = $justified->get($st->id);
-                    $st->is_justified = $justif !== null;
+                    $st->is_justified = $justif?->status === 'justified';
+                    $st->absence_status = $justif?->status;
+                    $st->absence_score = $justif?->score;
                     $st->justification_reason = $justif?->reason;
 
                     return $st;
@@ -121,6 +143,7 @@ class DashboardController extends Controller
             'activeSession' => $activeSession,
             'attendances' => $attendances,
             'absents' => $absents,
+            'pendingAbsenceAlertsCount' => AbsenceJustification::where('status', 'pending')->count(),
         ]);
     }
 
@@ -152,7 +175,10 @@ class DashboardController extends Controller
             ->get();
 
         $confirmedStudentIds = $attendances->where('status', 'confirmed')->pluck('student_id');
-        $justified = AbsenceJustification::where('class_session_id', $session->id)->get()->keyBy('student_id');
+        $justified = AbsenceJustification::where('class_session_id', $session->id)
+            ->whereIn('status', ['pending', 'justified', 'rejected'])
+            ->get()
+            ->keyBy('student_id');
 
         $absents = Student::whereNotNull('enrolled_at')
             ->whereNotIn('id', $confirmedStudentIds)
@@ -160,7 +186,9 @@ class DashboardController extends Controller
             ->get()
             ->map(function ($st) use ($justified) {
                 $justif = $justified->get($st->id);
-                $st->is_justified = $justif !== null;
+                $st->is_justified = $justif?->status === 'justified';
+                $st->absence_status = $justif?->status;
+                $st->absence_score = $justif?->score;
                 $st->justification_reason = $justif?->reason;
 
                 return $st;
@@ -178,10 +206,50 @@ class DashboardController extends Controller
      */
     public function students(Request $request): View
     {
+        $this->syncStudents();
+
+        $totalStudentsCount = Student::count();
         $leaderboard = $this->statsService->getLeaderboard();
+        $perPage = 15;
+        $page = LengthAwarePaginator::resolveCurrentPage();
+        $paginatedLeaderboard = new LengthAwarePaginator(
+            $leaderboard->forPage($page, $perPage)->values(),
+            $leaderboard->count(),
+            $perPage,
+            $page,
+            [
+                'path' => $request->url(),
+                'query' => $request->query(),
+            ],
+        );
 
         return view('teacher.students.index', [
-            'leaderboard' => $leaderboard,
+            'leaderboard' => $paginatedLeaderboard,
+            'totalStudentsCount' => $totalStudentsCount,
         ]);
+    }
+
+    /**
+     * Synchronise automatiquement tous les comptes utilisateurs ayant le rôle 'student'
+     * pour garantir qu'ils possèdent une fiche Student avec enrolled_at renseigné.
+     */
+    private function syncStudents(): void
+    {
+        $orphanUsers = User::where('role', 'student')->doesntHave('student')->get();
+        foreach ($orphanUsers as $orphan) {
+            Student::firstOrCreate(
+                ['user_id' => $orphan->id],
+                [
+                    'last_name' => $orphan->last_name,
+                    'middle_name' => $orphan->middle_name,
+                    'first_name' => $orphan->first_name,
+                    'name_key' => \App\Services\NameNormalizer::generateKey($orphan->last_name, $orphan->middle_name, $orphan->first_name),
+                    'enrolled_at' => $orphan->created_at ?? now(),
+                ]
+            );
+        }
+
+        // S'assurer que tous les étudiants ont bien enrolled_at renseigné
+        Student::whereNull('enrolled_at')->update(['enrolled_at' => now()]);
     }
 }

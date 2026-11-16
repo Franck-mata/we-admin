@@ -1,4 +1,4 @@
-const CACHE_NAME = 'weadmin-v1.0';
+const CACHE_NAME = 'weadmin-v1.1';
 const OFFLINE_URL = '/offline';
 
 const PRECACHE_ASSETS = [

@@ -86,4 +86,16 @@ class SessionController extends Controller
 
         return back()->with('success', 'Séance annulée.');
     }
+
+    public function destroy(ClassSession $session): RedirectResponse
+    {
+        if (in_array($session->effective_status, ['open', 'awaiting_close'], true)) {
+            return back()->with('error', 'Clôturez la séance avant de la supprimer.');
+        }
+
+        $session->delete();
+
+        return redirect()->route('teacher.sessions.index')
+            ->with('success', 'Séance supprimée définitivement avec ses présences et alertes associées.');
+    }
 }

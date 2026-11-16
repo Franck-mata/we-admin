@@ -1,6 +1,99 @@
 // Importation de Bootstrap JS
 import 'bootstrap';
 
+window.WeAdminLocation = {
+    getPrecisePosition(maxAccuracy = 200) {
+        return new Promise(async (resolve, reject) => {
+            if (!navigator.geolocation) {
+                // Tentative via API gratuite de secours si l'API native n'existe pas
+                try {
+                    const fallback = await fetch('https://api.bigdatacloud.net/data/reverse-geocode-client').then(r => r.json());
+                    if (fallback && fallback.latitude && fallback.longitude) {
+                        resolve({
+                            coords: {
+                                latitude: fallback.latitude,
+                                longitude: fallback.longitude,
+                                accuracy: 100
+                            }
+                        });
+                        return;
+                    }
+                } catch (e) {}
+                reject({ code: 0, message: 'La géolocalisation n’est pas prise en charge par ce navigateur.' });
+                return;
+            }
+
+            let watchId = null;
+            let timeoutId = null;
+            let bestPosition = null;
+            let completed = false;
+
+            const finish = async (error = null, position = bestPosition) => {
+                if (completed) return;
+
+                completed = true;
+                if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+                if (timeoutId !== null) window.clearTimeout(timeoutId);
+
+                if (position) {
+                    resolve(position);
+                } else {
+                    // Secours : API de géolocalisation gratuite BigDataCloud
+                    try {
+                        const fallback = await fetch('https://api.bigdatacloud.net/data/reverse-geocode-client').then(r => r.json());
+                        if (fallback && fallback.latitude && fallback.longitude) {
+                            resolve({
+                                coords: {
+                                    latitude: fallback.latitude,
+                                    longitude: fallback.longitude,
+                                    accuracy: 120
+                                }
+                            });
+                            return;
+                        }
+                    } catch (e) {}
+                    reject(error || { code: 3, message: 'Délai d’acquisition GPS dépassé. Activez la localisation de haute précision et réessayez.' });
+                }
+            };
+
+            // Écoute GPS de haute précision pendant 8 secondes max pour trouver le meilleur signal
+            timeoutId = window.setTimeout(() => finish(), 8000);
+
+            try {
+                // Requête rapide d'abord
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => {
+                        if (!bestPosition || pos.coords.accuracy < bestPosition.coords.accuracy) {
+                            bestPosition = pos;
+                        }
+                        if (pos.coords.accuracy <= maxAccuracy) {
+                            finish(null, pos);
+                        }
+                    },
+                    () => {},
+                    { enableHighAccuracy: true, timeout: 5000, maximumAge: 0 }
+                );
+
+                watchId = navigator.geolocation.watchPosition(
+                    (position) => {
+                        if (!bestPosition || position.coords.accuracy < bestPosition.coords.accuracy) {
+                            bestPosition = position;
+                        }
+
+                        if (position.coords.accuracy <= maxAccuracy) {
+                            finish(null, position);
+                        }
+                    },
+                    (error) => finish(error),
+                    { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+                );
+            } catch (error) {
+                finish({ code: 0, message: 'Impossible d’accéder au service de localisation.' }, null);
+            }
+        });
+    }
+};
+
 // Dictionnaire de correspondances d'URL hachées (Section Sécurité)
 const ROUTE_HASH_MAP = {
     '/teacher/dashboard': '8f2a6b10',

@@ -41,11 +41,27 @@
     </li>
 @endsection
 
+@push('styles')
+    <style>
+        .student-list-table {
+            font-family: "Times New Roman", Times, serif;
+            font-size: 1rem;
+        }
+
+        .student-list-table th,
+        .student-list-table td,
+        .student-list-table .badge {
+            font-size: 1rem;
+            white-space: nowrap;
+        }
+    </style>
+@endpush
+
 @section('content')
 <div class="row mb-4">
     <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-2">
         <div>
-            <h4 class="mb-0 fw-bold"><i class="bi bi-mortarboard text-primary me-2"></i>Classement et assiduité des étudiants</h4>
+            <h4 class="mb-0 fw-bold">Liste & Assiduité des étudiants</h4>
             <div class="small text-muted">
                 Règle RM-14 : Tri par taux de présence décroissant, moyenne /10 décroissante, puis nom alphabétique.
             </div>
@@ -61,16 +77,58 @@
     </div>
 </div>
 
+<!-- Récapitulatif global des étudiants -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="info-box">
+            <span class="info-box-icon bg-primary"><i class="bi bi-people-fill"></i></span>
+            <div class="info-box-content">
+                <span class="info-box-text">Total étudiants inscrits</span>
+                <span class="info-box-number">{{ $totalStudentsCount ?? $leaderboard->total() }}</span>
+                <span class="info-box-sub">Effectif officiel du cours</span>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="info-box">
+            <span class="info-box-icon bg-success"><i class="bi bi-person-check-fill"></i></span>
+            <div class="info-box-content">
+                <span class="info-box-text">Taux moyen de présence</span>
+                <span class="info-box-number">
+                    @php
+                        $avg = $leaderboard->total() > 0 ? round($leaderboard->getCollection()->avg(fn($r) => $r['stats']['attendance_rate']), 1) : 0;
+                    @endphp
+                    {{ $avg }}%
+                </span>
+                <span class="info-box-sub">Sur l'ensemble des séances</span>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="info-box">
+            <span class="info-box-icon bg-info"><i class="bi bi-mortarboard-fill"></i></span>
+            <div class="info-box-content">
+                <span class="info-box-text">Promotion assignée</span>
+                <span class="info-box-number" style="font-size: 1.15rem;">
+                    {{ \App\Models\Course::first()?->promotion ?? 'L2 LMD' }}
+                </span>
+                <span class="info-box-sub">Année {{ \App\Models\Course::first()?->academic_year ?? '2025-2026' }}</span>
+            </div>
+        </div>
+    </div>
+</div>
+
 <div class="card shadow-sm border-0">
     <div class="card-header bg-white py-3">
-        <h6 class="mb-0 fw-bold"><i class="bi bi-trophy-fill text-warning me-2"></i>Palmarès du cours ({{ $leaderboard->count() }} étudiants inscrits)</h6>
+        <h6 class="mb-0 fw-bold">
+            <i class="bi bi-table me-2 text-primary"></i>Palmarès du cours ({{ $leaderboard->total() }} étudiant{{ $leaderboard->total() === 1 ? '' : 's' }} inscrit{{ $leaderboard->total() === 1 ? '' : 's' }})
+        </h6>
     </div>
     <div class="card-body p-0">
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
+            <table class="table table-hover align-middle mb-0 student-list-table">
                 <thead class="table-light">
                     <tr>
-                        <th style="width: 70px;">Rang</th>
                         <th>Nom</th>
                         <th>Postnom</th>
                         <th>Prénom</th>
@@ -84,16 +142,9 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @forelse($leaderboard as $idx => $row)
+                    @forelse($leaderboard as $row)
                         @php $st = $row['student']; $s = $row['stats']; @endphp
                         <tr>
-                            <td class="fw-bold">
-                                @if($idx === 0) <span class="badge bg-warning text-dark"><i class="bi bi-award-fill"></i> 1er</span>
-                                @elseif($idx === 1) <span class="badge bg-secondary"><i class="bi bi-award-fill"></i> 2e</span>
-                                @elseif($idx === 2) <span class="badge bg-danger"><i class="bi bi-award-fill"></i> 3e</span>
-                                @else <span class="text-muted ps-2">{{ $idx + 1 }}</span>
-                                @endif
-                            </td>
                             <td class="fw-bold">{{ $st->last_name }}</td>
                             <td>{{ $st->middle_name ?? '-' }}</td>
                             <td>{{ $st->first_name }}</td>
@@ -107,8 +158,8 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="11" class="text-center py-5 text-muted">
-                                Aucun étudiant n'a encore été inscrit par confirmation de présence.
+                            <td colspan="10" class="text-center py-5 text-muted">
+                                Aucun étudiant n'est inscrit pour le moment.
                             </td>
                         </tr>
                     @endforelse
@@ -116,6 +167,20 @@
             </table>
         </div>
     </div>
+    @if($leaderboard->hasPages())
+        <div class="card-footer bg-white d-flex flex-wrap justify-content-between align-items-center gap-2" aria-label="Pagination des étudiants">
+            <span>Page {{ $leaderboard->currentPage() }} sur {{ $leaderboard->lastPage() }}</span>
+            <div class="d-flex gap-2">
+                @if($leaderboard->onFirstPage())
+                    <span class="btn btn-outline-secondary disabled" aria-disabled="true">Précédent</span>
+                @else
+                    <a href="{{ $leaderboard->previousPageUrl() }}" class="btn btn-outline-secondary">Précédent</a>
+                @endif
+                @if($leaderboard->hasMorePages())
+                    <a href="{{ $leaderboard->nextPageUrl() }}" class="btn btn-primary">Suivant</a>
+                @endif
+            </div>
+        </div>
+    @endif
 </div>
 @endsection
-

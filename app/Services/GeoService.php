@@ -49,8 +49,8 @@ class GeoService
             ];
         }
 
-        // 2. Rejette si précision insuffisante
-        $maxAccuracy = (float) ($settings->geo_max_accuracy_m ?? 50.0);
+        // 2. Rejette si précision insuffisante (défaut réaliste 150m pour les bâtiments fermés)
+        $maxAccuracy = (float) ($settings->geo_max_accuracy_m ?? 150.0);
         if ($accuracy > $maxAccuracy) {
             return [
                 'allowed' => false,
@@ -72,8 +72,8 @@ class GeoService
             $lng
         );
 
-        // 4. Rejette si hors zone
-        $radius = (float) ($settings->geo_radius_m ?? 100.0);
+        // 4. Rejette si hors zone (défaut réaliste 350m pour couvrir l'ensemble du campus)
+        $radius = (float) ($settings->geo_radius_m ?? 350.0);
         if ($distance > $radius) {
             return [
                 'allowed' => false,

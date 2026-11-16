@@ -15,7 +15,20 @@ class AbsenceJustification extends Model
         'student_id',
         'reason',
         'created_by',
+        'status',
+        'score',
     ];
+
+    protected $attributes = [
+        'status' => 'justified',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'score' => 'decimal:1',
+        ];
+    }
 
     public function classSession(): BelongsTo
     {

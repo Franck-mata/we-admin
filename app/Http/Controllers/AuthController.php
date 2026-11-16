@@ -4,11 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
+use App\Models\Student;
 use App\Models\User;
+use App\Services\NameNormalizer;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 class AuthController extends Controller
@@ -50,18 +53,31 @@ class AuthController extends Controller
      */
     public function register(RegisterRequest $request): RedirectResponse
     {
-        $user = User::create([
-            'role' => 'student', // Le rôle est strictement forcé à 'student' (RM-16)
-            'last_name' => $request->input('last_name'),
-            'middle_name' => $request->input('middle_name'),
-            'first_name' => $request->input('first_name'),
-            'email' => mb_strtolower((string) $request->input('email'), 'UTF-8'),
-            'password' => Hash::make((string) $request->input('password')),
-            'email_verified_at' => now(), // Compte activé immédiatement sans confirmation d'e-mail
-            'is_active' => true,
-            'must_change_password' => false,
-            'profile_confirmed_at' => now(),
-        ]);
+        $user = DB::transaction(function () use ($request): User {
+            $user = User::create([
+                'role' => 'student',
+                'last_name' => $request->input('last_name'),
+                'middle_name' => $request->input('middle_name'),
+                'first_name' => $request->input('first_name'),
+                'email' => mb_strtolower((string) $request->input('email'), 'UTF-8'),
+                'password' => Hash::make((string) $request->input('password')),
+                'email_verified_at' => now(),
+                'is_active' => true,
+                'must_change_password' => false,
+                'profile_confirmed_at' => now(),
+            ]);
+
+            Student::create([
+                'user_id' => $user->id,
+                'last_name' => $user->last_name,
+                'middle_name' => $user->middle_name,
+                'first_name' => $user->first_name,
+                'name_key' => NameNormalizer::generateKey($user->last_name, $user->middle_name, $user->first_name),
+                'enrolled_at' => now(),
+            ]);
+
+            return $user;
+        });
 
         Auth::login($user);
 

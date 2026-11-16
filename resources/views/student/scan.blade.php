@@ -21,6 +21,28 @@
     </li>
 @endsection
 
+@push('styles')
+<style>
+    #reader {
+        width: 100% !important;
+        max-width: 450px;
+        margin: 0 auto;
+        min-height: 280px;
+        background-color: #1a1a1a;
+        border-radius: 8px;
+        overflow: hidden;
+        position: relative;
+    }
+    #reader video {
+        width: 100% !important;
+        height: auto !important;
+        max-height: 380px !important;
+        object-fit: cover !important;
+        border-radius: 8px !important;
+    }
+</style>
+@endpush
+
 @section('content')
 <div class="row justify-content-center">
     <div class="col-lg-7 col-md-9">
@@ -53,23 +75,31 @@
                         <p class="text-muted small mb-4">
                             Pour valider votre présence, autorisez l'accès à votre <strong>caméra</strong> et à votre <strong>position GPS</strong> (à l'ISIPA Shaumba).
                         </p>
-                        <button type="button" id="start-scan-btn" class="btn btn-primary btn-lg px-4 mb-3">
+                        <button type="button" id="start-scan-btn" class="btn btn-primary btn-lg px-4 mb-3 shadow-sm">
                             <i class="bi bi-camera-video-fill me-1"></i> Démarrer la caméra
                         </button>
                     </div>
 
                     <!-- Viseur Caméra interactif -->
                     <div id="scanner-view-step" class="d-none">
-                        <div id="reader" style="width: 100%; max-width: 450px; margin: 0 auto; min-height: 280px; border-radius: 8px; overflow: hidden;" class="bg-black"></div>
+                        <div id="reader" class="shadow-sm">
+                            <div id="camera-loading" class="py-5 text-center text-white">
+                                <div class="spinner-border text-primary mb-2" role="status"></div>
+                                <div class="small">Démarrage de la caméra...</div>
+                            </div>
+                        </div>
 
                         <div class="mt-3 small text-muted">
                             Pointez la caméra vers le QR code projeté en salle.
                         </div>
 
-                        <!-- Bouton Lampe torche si supportée -->
-                        <div id="torch-container" class="mt-2 d-none">
-                            <button type="button" id="torch-btn" class="btn btn-sm btn-outline-secondary">
-                                <i class="bi bi-flashlight"></i> Éclairer / Torche
+                        <!-- Outils caméra : Torche, Changement d'objectif et Fermeture -->
+                        <div class="mt-2 d-flex justify-content-center gap-2 flex-wrap">
+                            <button type="button" id="switch-cam-btn" class="btn btn-sm btn-outline-primary d-none">
+                                <i class="bi bi-arrow-repeat me-1"></i> Changer de caméra
+                            </button>
+                            <button type="button" id="scan-stop-btn" class="btn btn-sm btn-outline-secondary">
+                                <i class="bi bi-x-circle me-1"></i> Arrêter
                             </button>
                         </div>
                     </div>
@@ -149,15 +179,42 @@ document.addEventListener('DOMContentLoaded', function () {
     const qrInputFile = document.getElementById('qr-input-file');
     const successScore = document.getElementById('success-score');
     const successMessage = document.getElementById('success-message');
+    const switchCamBtn = document.getElementById('switch-cam-btn');
+    const scanStopBtn = document.getElementById('scan-stop-btn');
+    const cameraLoading = document.getElementById('camera-loading');
 
     let html5QrCode = null;
     let isProcessing = false;
+    let availableCameras = [];
+    let currentCameraIndex = 0;
 
-    startScanBtn.addEventListener('click', startCamera);
+    startScanBtn.addEventListener('click', () => startCamera());
     scanRetryBtn.addEventListener('click', () => {
         scanErrorStep.classList.add('d-none');
         startCamera();
     });
+
+    if (scanStopBtn) {
+        scanStopBtn.addEventListener('click', async () => {
+            if (html5QrCode && html5QrCode.isScanning) {
+                try { await html5QrCode.stop(); } catch (e) {}
+            }
+            scannerViewStep.classList.add('d-none');
+            startStep.classList.remove('d-none');
+        });
+    }
+
+    if (switchCamBtn) {
+        switchCamBtn.addEventListener('click', async () => {
+            if (availableCameras.length < 2) return;
+            currentCameraIndex = (currentCameraIndex + 1) % availableCameras.length;
+            const nextCam = availableCameras[currentCameraIndex];
+            if (html5QrCode && html5QrCode.isScanning) {
+                try { await html5QrCode.stop(); } catch (e) {}
+            }
+            startCamera(nextCam.id);
+        });
+    }
 
     // Plan de secours : décodage d'une photo du QR
     qrInputFile.addEventListener('change', function (e) {
@@ -177,37 +234,102 @@ document.addEventListener('DOMContentLoaded', function () {
             });
     });
 
-    function startCamera() {
+    async function startCamera(preferredDeviceId = null) {
+        if (!window.isSecureContext) {
+            showScanError('Connexion sécurisée requise', 'Le navigateur bloque l’accès à la caméra et à la géolocalisation sur une connexion HTTP non sécurisée. Ouvrez le site en HTTPS : https://' + window.location.host, '');
+            return;
+        }
+
         startStep.classList.add('d-none');
         scanErrorStep.classList.add('d-none');
         scannerViewStep.classList.remove('d-none');
+        if (cameraLoading) cameraLoading.classList.remove('d-none');
 
-        if (!html5QrCode) {
-            html5QrCode = new Html5Qrcode("reader");
-        }
+        try {
+            // 1. Déclenchement explicite de l'autorisation caméra native (évite l'écran noir sur Android/iOS)
+            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                try {
+                    const tempStream = await navigator.mediaDevices.getUserMedia({
+                        video: { facingMode: { ideal: "environment" } },
+                        audio: false
+                    });
+                    tempStream.getTracks().forEach(track => track.stop());
+                } catch (permErr) {
+                    console.warn('Autorisation caméra getUserMedia :', permErr);
+                }
+            }
 
-        const config = {
-            fps: 10,
-            qrbox: { width: 250, height: 250 },
-            aspectRatio: 1.0
-        };
+            if (!html5QrCode) {
+                html5QrCode = new Html5Qrcode("reader", { verbose: false });
+            }
 
-        html5QrCode.start(
-            { facingMode: "environment" },
-            config,
-            onQrCodeScanned,
-            (errorMessage) => { /* scanning */ }
-        ).catch(err => {
+            // 2. Découverte des caméras physiques pour privilégier l'objectif arrière principal
+            if (availableCameras.length === 0) {
+                try {
+                    availableCameras = await Html5Qrcode.getCameras();
+                } catch (camErr) {
+                    console.warn('Énumération caméras échouée :', camErr);
+                }
+            }
+
+            let cameraChoice = { facingMode: "environment" };
+
+            if (availableCameras && availableCameras.length > 0) {
+                if (switchCamBtn && availableCameras.length > 1) {
+                    switchCamBtn.classList.remove('d-none');
+                }
+
+                if (preferredDeviceId) {
+                    cameraChoice = preferredDeviceId;
+                } else {
+                    const backCam = availableCameras.find(cam => 
+                        /back|rear|arri[eè]re|environment/i.test(cam.label)
+                    );
+                    if (backCam) {
+                        cameraChoice = backCam.id;
+                        currentCameraIndex = availableCameras.indexOf(backCam);
+                    } else {
+                        currentCameraIndex = availableCameras.length - 1;
+                        cameraChoice = availableCameras[currentCameraIndex].id;
+                    }
+                }
+            }
+
+            const qrBoxDim = Math.min(260, Math.floor(window.innerWidth * 0.72));
+            const config = {
+                fps: 15,
+                qrbox: { width: qrBoxDim, height: qrBoxDim },
+                aspectRatio: 1.0
+            };
+
+            await html5QrCode.start(
+                cameraChoice,
+                config,
+                onQrCodeScanned,
+                (errorMessage) => {
+                    // Masquer le spinner de chargement dès les premières trames vidéo
+                    if (cameraLoading && !cameraLoading.classList.contains('d-none')) {
+                        cameraLoading.classList.add('d-none');
+                    }
+                }
+            );
+
+            if (cameraLoading) cameraLoading.classList.add('d-none');
+
+        } catch (err) {
+            console.error('Erreur lancement caméra :', err);
             scannerViewStep.classList.add('d-none');
+            if (cameraLoading) cameraLoading.classList.add('d-none');
+
             const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
             let guide = '';
             if (isIOS) {
                 guide = 'Sur Safari iOS : vérifiez que l\'accès à l\'appareil photo est autorisé dans Réglages > Safari > Appareil photo. Si l\'application est sur l\'écran d\'accueil, utilisez le bouton « Téléverser une photo » ci-dessous.';
             } else {
-                guide = 'Sur Android : autorisez l\'accès à la caméra dans les paramètres du site dans Chrome.';
+                guide = 'Sur Android : appuyez sur le bouton cadenas ou paramètres du site à gauche de l\'adresse > Autorisations > Caméra > Autoriser.';
             }
-            showScanError('Accès caméra refusé', 'Impossible d\'accéder à l\'appareil photo.', guide);
-        });
+            showScanError('Accès caméra requis', 'Impossible d\'afficher la vidéo (' + (err.message || 'refus d\'accès') + ').', guide);
+        }
     }
 
     function onQrCodeScanned(qrCodeMessage) {
@@ -221,22 +343,16 @@ document.addEventListener('DOMContentLoaded', function () {
         scannerViewStep.classList.add('d-none');
         submittingStep.classList.remove('d-none');
 
-        // Récupération de la position GPS en temps réel
-        if (!navigator.geolocation) {
-            sendScan(qrCodeMessage, null, null, null);
-            return;
-        }
-
-        navigator.geolocation.getCurrentPosition(
-            function (pos) {
-                sendScan(qrCodeMessage, pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy);
-            },
-            function (geoErr) {
-                // Envoi même sans GPS pour que le serveur renvoie l'erreur GEO_MISSING explicite
-                sendScan(qrCodeMessage, null, null, null);
-            },
-            { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
-        );
+        window.WeAdminLocation.getPrecisePosition(Number(@json($activeSession->course->settings->geo_max_accuracy_m ?? 50)))
+            .then(position => {
+                sendScan(qrCodeMessage, position.coords.latitude, position.coords.longitude, position.coords.accuracy);
+            })
+            .catch(error => {
+                submittingStep.classList.add('d-none');
+                isProcessing = false;
+                const message = error.message || 'Position GPS indisponible. Autorisez la localisation précise et réessayez.';
+                showScanError('Position GPS indisponible', message, 'Activez la localisation précise pour ce site, puis réessayez à proximité du campus.');
+            });
     }
 
     function sendScan(token, lat, lng, accuracy) {
@@ -254,7 +370,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 accuracy: accuracy
             })
         })
-        .then(response => response.json().then(data => ({ status: response.status, body: data })))
+        .then(response => response.json()
+            .catch(() => {
+                throw new Error('Réponse serveur illisible. Rechargez la page et vérifiez que votre session est toujours active.');
+            })
+            .then(body => ({ status: response.status, body })))
         .then(({ status, body }) => {
             submittingStep.classList.add('d-none');
             isProcessing = false;
@@ -274,7 +394,7 @@ document.addEventListener('DOMContentLoaded', function () {
         .catch(err => {
             submittingStep.classList.add('d-none');
             isProcessing = false;
-            showScanError('Erreur de connexion', 'Impossible de contacter le serveur. Vérifiez votre connexion Internet.', '');
+            showScanError('Erreur de connexion', err.message || 'Impossible de contacter le serveur. Vérifiez votre connexion Internet.', '');
         });
     }
 
@@ -292,4 +412,3 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 @endpush
-

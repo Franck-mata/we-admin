@@ -2,12 +2,10 @@
 
 namespace App\Services;
 
-use App\Models\AbsenceJustification;
 use App\Models\Attendance;
 use App\Models\ClassSession;
 use App\Models\Course;
 use App\Models\Student;
-use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
 /**
@@ -22,14 +20,9 @@ class StatsService
      */
     public function getTerminatedSessions(?Course $course = null): Collection
     {
-        $now = Carbon::now(config('app.timezone'));
-
         $query = ClassSession::query()
             ->where('status', '!=', 'cancelled')
-            ->where(function ($q) use ($now) {
-                $q->whereNotNull('closed_at')
-                    ->orWhere('ends_at', '<=', $now);
-            })
+            ->whereNotNull('closed_at')
             ->orderBy('starts_at');
 
         if ($course) {
@@ -55,27 +48,32 @@ class StatsService
      *     history: array<int, array{session_id: int, date: string, status: string, score: ?float, is_on_time: bool}>
      * }
      */
-    public function getStudentStats(Student $student, ?Collection $terminatedSessions = null): array
-    {
+    public function getStudentStats(
+        Student $student,
+        ?Collection $terminatedSessions = null,
+        bool $includeHistory = true
+    ): array {
         $sessions = $terminatedSessions ?? $this->getTerminatedSessions();
 
         // Une absence n'est comptée que pour les séances postérieures à l'inscription (RM-19 / D5)
         $enrolledAt = $student->enrolled_at;
 
         // Présences confirmées de l'étudiant
-        $confirmedAttendances = Attendance::where('student_id', $student->id)
-            ->where('status', 'confirmed')
-            ->get()
-            ->keyBy('class_session_id');
+        $confirmedAttendances = $student->relationLoaded('attendances')
+            ? $student->attendances->keyBy('class_session_id')
+            : $student->attendances()->where('status', 'confirmed')->get()->keyBy('class_session_id');
 
-        // Absences justifiées
-        $justifications = AbsenceJustification::where('student_id', $student->id)
-            ->get()
-            ->keyBy('class_session_id');
+        $justifications = $student->relationLoaded('absenceJustifications')
+            ? $student->absenceJustifications->keyBy('class_session_id')
+            : $student->absenceJustifications()
+                ->where('status', 'justified')
+                ->get()
+                ->keyBy('class_session_id');
 
         $onTime = 0;
         $late = 0;
         $justified = 0;
+        $gradedJustified = 0;
         $unjustified = 0;
         $totalScore = 0.0;
         $history = [];
@@ -83,6 +81,10 @@ class StatsService
         foreach ($sessions as $session) {
             // Si l'étudiant n'était pas encore inscrit à cette séance, elle ne lui est pas comptabilisée
             if ($enrolledAt !== null && $session->starts_at->lessThan($enrolledAt->copy()->subHours(4))) {
+                continue;
+            }
+
+            if ($enrolledAt === null && ! $confirmedAttendances->has($session->id)) {
                 continue;
             }
 
@@ -97,31 +99,43 @@ class StatsService
                     $late++;
                 }
 
-                $history[] = [
-                    'session_id' => $session->id,
-                    'date' => $session->starts_at->translatedFormat('d M Y'),
-                    'status' => 'present',
-                    'score' => $score,
-                    'is_on_time' => ($score >= 10.0),
-                ];
+                if ($includeHistory) {
+                    $history[] = [
+                        'session_id' => $session->id,
+                        'date' => $session->starts_at->translatedFormat('d M Y'),
+                        'status' => 'present',
+                        'score' => $score,
+                        'is_on_time' => ($score >= 10.0),
+                    ];
+                }
             } elseif ($justifications->has($session->id)) {
+                $justification = $justifications->get($session->id);
+                $score = $justification->score === null ? null : (float) $justification->score;
                 $justified++;
-                $history[] = [
-                    'session_id' => $session->id,
-                    'date' => $session->starts_at->translatedFormat('d M Y'),
-                    'status' => 'justified',
-                    'score' => null,
-                    'is_on_time' => false,
-                ];
+                if ($score !== null) {
+                    $totalScore += $score;
+                    $gradedJustified++;
+                }
+                if ($includeHistory) {
+                    $history[] = [
+                        'session_id' => $session->id,
+                        'date' => $session->starts_at->translatedFormat('d M Y'),
+                        'status' => 'justified',
+                        'score' => $score,
+                        'is_on_time' => false,
+                    ];
+                }
             } else {
                 $unjustified++;
-                $history[] = [
-                    'session_id' => $session->id,
-                    'date' => $session->starts_at->translatedFormat('d M Y'),
-                    'status' => 'unjustified',
-                    'score' => 0.0,
-                    'is_on_time' => false,
-                ];
+                if ($includeHistory) {
+                    $history[] = [
+                        'session_id' => $session->id,
+                        'date' => $session->starts_at->translatedFormat('d M Y'),
+                        'status' => 'unjustified',
+                        'score' => 0.0,
+                        'is_on_time' => false,
+                    ];
+                }
             }
         }
 
@@ -129,8 +143,9 @@ class StatsService
         // RM-13 : Séances comptabilisées = total des séances éligibles − absences justifiées
         $countedSessions = $confirmedCount + $unjustified;
 
-        $averageScore = $countedSessions > 0
-            ? round($totalScore / $countedSessions, 1)
+        $scoredSessions = $countedSessions + $gradedJustified;
+        $averageScore = $scoredSessions > 0
+            ? round($totalScore / $scoredSessions, 1)
             : 0.0;
 
         $attendanceRate = $countedSessions > 0
@@ -163,17 +178,34 @@ class StatsService
      */
     public function getLeaderboard(): Collection
     {
-        $students = Student::whereNotNull('enrolled_at')->get();
         $terminatedSessions = $this->getTerminatedSessions();
+        $sessionIds = $terminatedSessions->modelKeys();
 
-        $rows = $students->map(function (Student $student) use ($terminatedSessions) {
-            $stats = $this->getStudentStats($student, $terminatedSessions);
+        $rows = collect();
 
-            return [
-                'student' => $student,
-                'stats' => $stats,
-            ];
-        });
+        Student::query()
+            ->select(['id', 'user_id', 'last_name', 'middle_name', 'first_name', 'name_key', 'enrolled_at'])
+            ->with([
+                'attendances' => fn ($query) => $query
+                    ->select(['id', 'student_id', 'class_session_id', 'score'])
+                    ->where('status', 'confirmed')
+                    ->whereIn('class_session_id', $sessionIds),
+                'absenceJustifications' => fn ($query) => $query
+                    ->select(['id', 'student_id', 'class_session_id', 'score'])
+                    ->where('status', 'justified')
+                    ->whereIn('class_session_id', $sessionIds),
+            ])
+            ->chunkById(100, function ($students) use ($terminatedSessions, $rows): void {
+                foreach ($students as $student) {
+                    $stats = $this->getStudentStats($student, $terminatedSessions, includeHistory: false);
+                    $student->unsetRelations();
+
+                    $rows->push([
+                        'student' => $student,
+                        'stats' => $stats,
+                    ]);
+                }
+            });
 
         // RM-14 : Tri rigoureux
         return $rows->sort(function ($a, $b) {

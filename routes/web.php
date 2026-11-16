@@ -78,22 +78,20 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'show'])->name('profile.show');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
 
-    // Profil utilisateur & Réglages du cours (Prof, CP, Étudiants)
-    Route::get('/profile', [ProfileController::class, 'show'])->name('profile.show');
-    Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
-
     // --------------------------------------------------------------------------
     // Espace Titulaire du cours (teacher)
     // --------------------------------------------------------------------------
     Route::middleware(['role:teacher', 'changed.password'])->prefix('teacher')->name('teacher.')->group(function () {
         Route::get('/dashboard', [TeacherDashboardController::class, 'index'])->name('dashboard');
         Route::get('/today', [TeacherDashboardController::class, 'today'])->name('today');
+        Route::get('/absence-alerts', [TeacherDashboardController::class, 'absenceAlerts'])->name('absence-alerts.index');
 
         // Séances
         Route::get('/sessions', [SessionController::class, 'index'])->name('sessions.index');
         Route::post('/sessions', [SessionController::class, 'store'])->name('sessions.store');
         Route::patch('/sessions/{session}/close', [SessionController::class, 'close'])->name('sessions.close');
         Route::patch('/sessions/{session}/cancel', [SessionController::class, 'cancel'])->name('sessions.cancel');
+        Route::delete('/sessions/{session}', [SessionController::class, 'destroy'])->name('sessions.destroy');
 
         // Archive des séances
         Route::get('/archive', [TeacherDashboardController::class, 'archive'])->name('archive.index');
@@ -147,7 +145,9 @@ Route::middleware('auth')->group(function () {
     Route::prefix('api')->name('api.')->group(function () {
         // CP & CPA
         Route::middleware(['role:cp,cpa', 'confirmed.profile', 'changed.password'])->group(function () {
-            Route::post('/cp/qr-token', [CpApiController::class, 'getQrToken'])->name('cp.qr-token');
+            Route::post('/cp/qr-token', [CpApiController::class, 'getQrToken'])
+                ->middleware('throttle:30,1')
+                ->name('cp.qr-token');
             Route::get('/cp/today', [CpApiController::class, 'todayAttendances'])->name('cp.today');
             Route::post('/cp/attendances/manual', [CpApiController::class, 'storeManualAttendance'])->name('cp.attendances.manual');
         });
@@ -158,6 +158,9 @@ Route::middleware('auth')->group(function () {
                 ->middleware('throttle:10,1') // Limitation à 10 scans par minute (Section 9)
                 ->name('student.scan');
             Route::get('/student/stats', [StudentApiController::class, 'stats'])->name('student.stats');
+            Route::post('/student/sessions/{session}/absence-alert', [StudentApiController::class, 'alertAbsence'])
+                ->middleware('throttle:5,1')
+                ->name('student.absence-alert.store');
         });
 
         // Titulaire
@@ -169,6 +172,7 @@ Route::middleware('auth')->group(function () {
             Route::get('/teacher/sessions/{session}/absents', [TeacherApiController::class, 'sessionAbsents'])->name('teacher.sessions.absents');
             Route::put('/teacher/sessions/{session}/students/{student}/justification', [TeacherApiController::class, 'justifyAbsence'])->name('teacher.sessions.justification.update');
             Route::delete('/teacher/sessions/{session}/students/{student}/justification', [TeacherApiController::class, 'removeJustification'])->name('teacher.sessions.justification.delete');
+            Route::patch('/teacher/sessions/{session}/students/{student}/absence-alert', [TeacherApiController::class, 'reviewAbsenceAlert'])->name('teacher.sessions.absence-alert.update');
             Route::get('/teacher/students/search', [TeacherApiController::class, 'searchStudents'])->name('teacher.students.search');
         });
     });
@@ -178,8 +182,3 @@ Route::middleware('auth')->group(function () {
 // Résolution publique d'adresses hachées / obfusquées
 // --------------------------------------------------------------------------
 Route::get('/r/{hash}', [RouteHashController::class, 'resolve'])->name('route.hash');
-
-// --------------------------------------------------------------------------
-// Résolution publique d'adresses hachées / obfusquées
-// --------------------------------------------------------------------------
-Route::get('/r/{hash}', [App\Http\Controllers\RouteHashController::class, 'resolve'])->name('route.hash');

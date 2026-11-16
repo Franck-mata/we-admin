@@ -21,6 +21,11 @@ New-Item -ItemType Directory -Force -Path "$htdocsDir/uploads/avatars" | Out-Nul
 
 Write-Host "=== Copie des fichiers publics vers htdocs racine ===" -ForegroundColor Cyan
 Copy-Item -Recurse -Force "public/*" $htdocsDir
+# Les bibliotheques JS locales (Chart.js, html5-qrcode, qrcode) sont indispensables
+# aux tableaux de bord et au scanner. On les copie explicitement.
+if (Test-Path "public/vendor") {
+    Copy-Item -Recurse -Force "public/vendor" "$htdocsDir/vendor"
+}
 
 # Adaptation de htdocs/index.php pour pointer vers core/
 $indexPhp = @"
@@ -42,9 +47,15 @@ require __DIR__.'/core/vendor/autoload.php';
 
 `$app->handleRequest(Request::capture());
 "@
-Set-Content -Path "$htdocsDir/index.php" -Value $indexPhp -Encoding UTF8
+# Ecriture sans BOM : un BOM en tete de .htaccess/index.php provoque une erreur 500 sur Apache.
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+[System.IO.File]::WriteAllText((Join-Path $htdocsDir "index.php"), $indexPhp, $utf8NoBom)
 
 # Creation du .htaccess racine compatible InfinityFree
+# IMPORTANT : PAS de redirection HTTP->HTTPS ici.
+# La redirection HTTPS est geree par le panneau de controle InfinityFree (SSL > Force HTTPS)
+# et par Laravel (URL::forceScheme) pour la generation de liens.
+# Mettre une redirection ici provoque ERR_TOO_MANY_REDIRECTS a cause du reverse-proxy.
 $rootHtaccess = @"
 <IfModule mod_rewrite.c>
     RewriteEngine On
@@ -52,6 +63,10 @@ $rootHtaccess = @"
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    # Handle X-XSRF-Token Header
+    RewriteCond %{HTTP:x-xsrf-token} .
+    RewriteRule .* - [E=HTTP_X_XSRF_TOKEN:%{HTTP:X-XSRF-Token}]
 
     # Redirect Trailing Slashes If Not A Folder...
     RewriteCond %{REQUEST_FILENAME} !-d
@@ -64,7 +79,7 @@ $rootHtaccess = @"
     RewriteRule ^ index.php [L]
 </IfModule>
 "@
-Set-Content -Path "$htdocsDir/.htaccess" -Value $rootHtaccess -Encoding UTF8
+[System.IO.File]::WriteAllText((Join-Path $htdocsDir ".htaccess"), $rootHtaccess, $utf8NoBom)
 
 Write-Host "=== Copie du coeur Laravel vers core/ ===" -ForegroundColor Cyan
 $coreFolders = @("app", "bootstrap", "config", "database", "resources", "routes", "storage", "vendor")
@@ -82,17 +97,16 @@ if (Test-Path "composer.lock") {
 # Creation du .htaccess dans core/ pour bloquer tout acces web
 $denyHtaccess = @"
 # Interdiction totale acces web au coeur de application
-<IfModule mod_authz_core.c>
-    Require all denied
-</IfModule>
-<IfModule !mod_authz_core.c>
-    Order deny,allow
-    Deny from all
-</IfModule>
+Require all denied
 "@
-Set-Content -Path "$coreDir/.htaccess" -Value $denyHtaccess -Encoding UTF8
+[System.IO.File]::WriteAllText((Join-Path $coreDir ".htaccess"), $denyHtaccess, $utf8NoBom)
 
 Write-Host "=== Nettoyage du cache de developpement ===" -ForegroundColor Cyan
+# Ne jamais livrer les caches compiles localement : ils referencent des paquets
+# de developpement absents en production et provoquent une erreur 500.
+if (Test-Path "$coreDir/bootstrap/cache") {
+    Get-ChildItem "$coreDir/bootstrap/cache" -Filter *.php -File -ErrorAction SilentlyContinue | Remove-Item -Force
+}
 if (Test-Path "$coreDir/storage/framework/cache/data") {
     Remove-Item -Recurse -Force "$coreDir/storage/framework/cache/data/*" -ErrorAction SilentlyContinue
 }

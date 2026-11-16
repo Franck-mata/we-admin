@@ -112,7 +112,7 @@
 
                         <div class="small text-muted mt-2">
                             Les étudiants doivent scanner ce code depuis leur smartphone.<br>
-                            Le code change automatiquement toutes les 15 secondes (RM-07).
+                            Le code change automatiquement toutes les {{ $activeSession->course->settings->qr_ttl_seconds ?? 15 }} secondes (RM-07).
                         </div>
                     </div>
                 </div>
@@ -149,11 +149,11 @@ document.addEventListener('DOMContentLoaded', function () {
     const cpGateAlert = document.getElementById('cp-gate-alert');
 
     let qrcode = null;
-    let cachedCoords = null;
     let timerInterval = null;
     let secondsLeft = 15;
     let totalTtl = 15;
     let isPaused = false;
+    let isFetchingQrToken = false;
 
     // Détection de visibilité (Section 6.6 : pause si onglet masqué)
     document.addEventListener('visibilitychange', function () {
@@ -168,27 +168,12 @@ document.addEventListener('DOMContentLoaded', function () {
         errorZone.classList.add('d-none');
         loadingZone.classList.remove('d-none');
 
-        if (!navigator.geolocation) {
-            showError('Géolocalisation non supportée', 'Votre navigateur ne supporte pas la géolocalisation.', '');
+        if (!window.isSecureContext) {
+            showError('Connexion sécurisée requise', 'Le navigateur bloque la géolocalisation sur une connexion HTTP. Ouvrez le site avec son adresse HTTPS.', '');
             return;
         }
 
-        // Section 11.3 : Options précises
-        navigator.geolocation.getCurrentPosition(
-            function (position) {
-                cachedCoords = {
-                    lat: position.coords.latitude,
-                    lng: position.coords.longitude,
-                    accuracy: position.coords.accuracy
-                };
-                fetchQrToken();
-            },
-            function (err) {
-                loadingZone.classList.add('d-none');
-                handleGeoError(err);
-            },
-            { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
-        );
+        fetchQrToken();
     }
 
     function handleGeoError(err) {
@@ -215,6 +200,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function showError(title, message, guide) {
         loadingZone.classList.add('d-none');
+        qrActiveZone.classList.add('d-none');
         errorTitle.textContent = title;
         errorMsg.textContent = message;
         errorGuide.innerHTML = guide;
@@ -222,41 +208,62 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function fetchQrToken() {
-        if (!cachedCoords || isPaused) return;
+        if (isPaused || isFetchingQrToken) return;
 
-        fetch('{{ route("api.cp.qr-token") }}', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': csrfToken,
-                'Accept': 'application/json'
-            },
-            body: JSON.stringify(cachedCoords)
-        })
-        .then(response => response.json().then(data => ({ status: response.status, body: data })))
-        .then(({ status, body }) => {
-            loadingZone.classList.add('d-none');
+        isFetchingQrToken = true;
+        loadingZone.classList.remove('d-none');
+        errorZone.classList.add('d-none');
+        qrActiveZone.classList.add('d-none');
 
-            if (status !== 200 || !body.success) {
-                showError('Refus du serveur', body.message || 'Impossible d\'obtenir le jeton.', '');
-                return;
-            }
+        window.WeAdminLocation.getPrecisePosition(Number(@json($activeSession->course->settings->geo_max_accuracy_m ?? 50)))
+            .then(position => fetch('{{ route("api.cp.qr-token") }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({
+                    lat: position.coords.latitude,
+                    lng: position.coords.longitude,
+                    accuracy: position.coords.accuracy
+                })
+            }))
+            .then(response => response.json()
+                .catch(() => {
+                    throw new Error('Réponse serveur illisible. Rechargez la page et vérifiez que votre session est toujours active.');
+                })
+                .then(body => ({ status: response.status, body })))
+            .then(({ status, body }) => {
+                if (status !== 200 || !body.success) {
+                    showError('Refus du serveur', body.message || 'Impossible d\'obtenir le jeton.', '');
+                    return;
+                }
 
-            if (body.cp_gate_recorded) {
-                cpGateAlert.classList.remove('d-none');
-            }
+                if (body.cp_gate_recorded) {
+                    cpGateAlert.classList.remove('d-none');
+                }
 
-            renderQr(body.token, body.expires_in);
-        })
-        .catch(err => {
-            showError('Erreur de connexion', 'Impossible de joindre le serveur. Vérifiez votre connexion Internet.', '');
-        });
+                renderQr(body.token, body.expires_in);
+            })
+            .catch(error => {
+                if (typeof error.code === 'number') {
+                    handleGeoError(error);
+                    return;
+                }
+
+                showError('Erreur de connexion', error.message || 'Impossible de joindre le serveur. Vérifiez votre connexion Internet puis réessayez.', '');
+            })
+            .finally(() => {
+                isFetchingQrToken = false;
+                loadingZone.classList.add('d-none');
+            });
     }
 
     function renderQr(token, expiresIn) {
         qrActiveZone.classList.remove('d-none');
         secondsLeft = expiresIn || 15;
-        totalTtl = 15;
+        totalTtl = secondsLeft;
 
         if (!qrcode) {
             qrcode = new QRCode(qrcodeContainer, {
@@ -305,4 +312,3 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 @endpush
-

@@ -156,8 +156,13 @@ class ExportController extends Controller
                 if ($stAtts->has($ts->id)) {
                     $score = $stAtts->get($ts->id)->score;
                     $xml .= '<Cell ss:StyleID="CellCenter"><Data ss:Type="Number">'.$score.'</Data></Cell>'."\n";
-                } elseif ($stJustifs->has($ts->id)) {
-                    $xml .= '<Cell ss:StyleID="CellCenter"><Data ss:Type="String">AJ</Data></Cell>'."\n";
+                } elseif ($stJustifs->has($ts->id) && $stJustifs->get($ts->id)->status === 'justified') {
+                    $score = $stJustifs->get($ts->id)->score;
+                    $xml .= $score === null
+                        ? '<Cell ss:StyleID="CellCenter"><Data ss:Type="String">AJ</Data></Cell>'."\n"
+                        : '<Cell ss:StyleID="CellCenter"><Data ss:Type="Number">'.$score.'</Data></Cell>'."\n";
+                } elseif ($stJustifs->has($ts->id) && $stJustifs->get($ts->id)->status === 'pending') {
+                    $xml .= '<Cell ss:StyleID="CellCenter"><Data ss:Type="String">Alerte en attente</Data></Cell>'."\n";
                 } else {
                     $xml .= '<Cell ss:StyleID="CellCenter"><Data ss:Type="Number">0</Data></Cell>'."\n";
                 }
@@ -203,7 +208,10 @@ class ExportController extends Controller
             ->get();
 
         $confirmedStudentIds = $attendances->pluck('student_id');
-        $justified = AbsenceJustification::where('class_session_id', $session->id)->get()->keyBy('student_id');
+        $justified = AbsenceJustification::where('class_session_id', $session->id)
+            ->whereIn('status', ['pending', 'justified', 'rejected'])
+            ->get()
+            ->keyBy('student_id');
 
         $absents = Student::whereNotNull('enrolled_at')
             ->whereNotIn('id', $confirmedStudentIds)
@@ -249,12 +257,18 @@ class ExportController extends Controller
         $xml .= '<Row><Cell ss:StyleID="Header"><Data ss:Type="String">ABSENTS RÉPERTORIÉS</Data></Cell></Row>'."\n";
         $xml .= '<Row><Cell ss:StyleID="ColHeaderRed"><Data ss:Type="String">N°</Data></Cell><Cell ss:StyleID="ColHeaderRed"><Data ss:Type="String">Nom complet</Data></Cell><Cell ss:StyleID="ColHeaderRed"><Data ss:Type="String">Statut</Data></Cell><Cell ss:StyleID="ColHeaderRed"><Data ss:Type="String">Motif</Data></Cell></Row>'."\n";
         foreach ($absents as $idx => $ab) {
-            $isJustif = $justified->has($ab->id);
+            $justification = $justified->get($ab->id);
             $xml .= '<Row>';
             $xml .= '<Cell><Data ss:Type="Number">'.($idx + 1).'</Data></Cell>';
             $xml .= '<Cell><Data ss:Type="String">'.htmlspecialchars($ab->full_name).'</Data></Cell>';
-            $xml .= '<Cell><Data ss:Type="String">'.($isJustif ? 'Absence justifiée' : 'Non justifiée').'</Data></Cell>';
-            $xml .= '<Cell><Data ss:Type="String">'.htmlspecialchars($justified->get($ab->id)?->reason ?? '').'</Data></Cell>';
+            $status = match ($justification?->status) {
+                'justified' => 'Absence justifiée'.($justification->score !== null ? ' ('.$justification->score.'/10)' : ''),
+                'pending' => 'Alerte en attente',
+                'rejected' => 'Alerte refusée',
+                default => 'Non justifiée',
+            };
+            $xml .= '<Cell><Data ss:Type="String">'.htmlspecialchars($status).'</Data></Cell>';
+            $xml .= '<Cell><Data ss:Type="String">'.htmlspecialchars($justification?->reason ?? '').'</Data></Cell>';
             $xml .= '</Row>'."\n";
         }
 
@@ -280,7 +294,10 @@ class ExportController extends Controller
             ->get();
 
         $confirmedStudentIds = $attendances->pluck('student_id');
-        $justified = AbsenceJustification::where('class_session_id', $session->id)->get()->keyBy('student_id');
+        $justified = AbsenceJustification::where('class_session_id', $session->id)
+            ->whereIn('status', ['pending', 'justified', 'rejected'])
+            ->get()
+            ->keyBy('student_id');
 
         $absents = Student::whereNotNull('enrolled_at')
             ->whereNotIn('id', $confirmedStudentIds)
@@ -288,7 +305,9 @@ class ExportController extends Controller
             ->get()
             ->map(function ($st) use ($justified) {
                 $justif = $justified->get($st->id);
-                $st->is_justified = $justif !== null;
+                $st->is_justified = $justif?->status === 'justified';
+                $st->absence_status = $justif?->status;
+                $st->absence_score = $justif?->score;
                 $st->justification_reason = $justif?->reason;
 
                 return $st;

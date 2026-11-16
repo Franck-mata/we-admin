@@ -120,7 +120,7 @@
             </div>
             <div class="card-body">
                 <p class="small text-muted mb-3">
-                    La séance s'ouvrira et se clôturera automatiquement selon les heures spécifiées sans intervention manuelle requise (RM-10).
+                    La séance s'ouvrira à l'heure prévue. Après l'appel nominal, clôturez-la pour comptabiliser les présences et absences.
                 </p>
                 <form action="{{ route('teacher.sessions.store') }}" method="POST">
                     @csrf
@@ -186,6 +186,8 @@
                             <td>
                                 @if($status === 'open')
                                     <span class="badge bg-success"><i class="bi bi-play-circle me-1"></i>En direct (Ouverte)</span>
+                                @elseif($status === 'awaiting_close')
+                                    <span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split me-1"></i>Appel à clôturer</span>
                                 @elseif($status === 'scheduled')
                                     <span class="badge bg-info text-dark"><i class="bi bi-clock me-1"></i>Programmée</span>
                                 @elseif($status === 'cancelled')
@@ -196,9 +198,9 @@
                             </td>
                             <td class="text-end">
                                 <div class="btn-group btn-group-sm">
-                                    @if($status === 'open')
+                                    @if(in_array($status, ['open', 'awaiting_close'], true))
                                         <a href="{{ route('teacher.today') }}" class="btn btn-outline-success">
-                                            <i class="bi bi-broadcast"></i> Appel en direct
+                                            <i class="bi bi-broadcast"></i> {{ $status === 'open' ? 'Appel en direct' : 'Terminer l’appel' }}
                                         </a>
                                         <form action="{{ route('teacher.sessions.close', $session) }}" method="POST" onsubmit="return confirm('Clôturer cette séance ?');">
                                             @csrf
@@ -215,10 +217,26 @@
                                                 <i class="bi bi-x-circle"></i> Annuler
                                             </button>
                                         </form>
+                                        <form action="{{ route('teacher.sessions.destroy', $session) }}" method="POST" class="d-inline" onsubmit="return confirm('Supprimer définitivement cette séance programmée ?');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn btn-outline-danger">
+                                                <i class="bi bi-trash"></i> Supprimer
+                                            </button>
+                                        </form>
                                     @else
-                                        <a href="{{ route('teacher.archive.show', $session) }}" class="btn btn-outline-secondary">
-                                            <i class="bi bi-archive"></i> Voir l'appel
-                                        </a>
+                                        @if($status === 'closed')
+                                            <a href="{{ route('teacher.archive.show', $session) }}" class="btn btn-outline-secondary">
+                                                <i class="bi bi-archive"></i> Voir l'appel
+                                            </a>
+                                        @endif
+                                        <form action="{{ route('teacher.sessions.destroy', $session) }}" method="POST" class="d-inline" onsubmit="return confirm('Supprimer définitivement cette séance ? Toutes ses présences, absences, alertes et données associées seront supprimées.');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn btn-outline-danger">
+                                                <i class="bi bi-trash"></i> Supprimer
+                                            </button>
+                                        </form>
                                     @endif
                                 </div>
                             </td>
@@ -241,4 +259,3 @@
     @endif
 </div>
 @endsection
-

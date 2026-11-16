@@ -3,9 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
-use App\Notifications\VerifyEmailNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class RegistrationTest extends TestCase
@@ -47,6 +45,9 @@ class RegistrationTest extends TestCase
         $this->assertNotNull($user);
         $this->assertEquals('student', $user->role);
         $this->assertNotNull($user->email_verified_at);
+        $this->assertModelExists($user->student);
+        $this->assertNotNull($user->student->enrolled_at);
+        $this->assertSame('MUKENDI', $user->student->last_name);
     }
 
     /**

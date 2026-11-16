@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Student;
 
 use App\Http\Controllers\Controller;
 use App\Models\Attendance;
+use App\Models\ClassSession;
 use App\Models\Student;
 use App\Services\SessionStateService;
 use App\Services\StatsService;
@@ -74,17 +75,28 @@ class DashboardController extends Controller
         $user = $request->user();
         $student = Student::where('user_id', $user->id)->first();
 
-        $attendances = collect();
+        $sessions = collect();
         if ($student) {
-            $attendances = Attendance::with('classSession')
-                ->where('student_id', $student->id)
-                ->orderByDesc('arrived_at')
+            $sessions = ClassSession::query()
+                ->with([
+                    'course',
+                    'attendances' => fn ($query) => $query->where('student_id', $student->id),
+                    'absenceJustifications' => fn ($query) => $query->where('student_id', $student->id),
+                ])
+                ->where('status', '!=', 'cancelled')
+                ->where(function ($query): void {
+                    $query->whereNotNull('closed_at')
+                        ->orWhere('ends_at', '<=', now());
+                })
+                ->when($student->enrolled_at, fn ($query, $enrolledAt) => $query
+                    ->where('starts_at', '>=', $enrolledAt->copy()->subHours(4)))
+                ->orderByDesc('starts_at')
                 ->paginate(15);
         }
 
         return view('student.history', [
             'student' => $student,
-            'attendances' => $attendances,
+            'sessions' => $sessions,
         ]);
     }
 }

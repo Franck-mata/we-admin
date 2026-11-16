@@ -46,26 +46,47 @@
     <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-2">
         <div>
             @if($activeSession)
-                <span class="badge bg-success mb-1"><i class="bi bi-broadcast"></i> Séance active</span>
+                @if($activeSession->effective_status === 'open')
+                    <span class="badge bg-success mb-1"><i class="bi bi-broadcast"></i> Séance active</span>
+                @elseif($activeSession->effective_status === 'awaiting_close')
+                    <span class="badge bg-warning text-dark mb-1"><i class="bi bi-hourglass-split"></i> Appel à clôturer</span>
+                @elseif($activeSession->effective_status === 'closed')
+                    <span class="badge bg-dark mb-1"><i class="bi bi-check-circle"></i> Séance clôturée</span>
+                @else
+                    <span class="badge bg-secondary mb-1">Séance annulée</span>
+                @endif
                 <h4 class="mb-0 fw-bold">{{ $activeSession->course->title }}</h4>
                 <div class="small text-muted">
                     Début : <strong>{{ $activeSession->starts_at->format('H:i') }}</strong> | Fin : <strong>{{ $activeSession->ends_at->format('H:i') }}</strong>
                 </div>
+                @if(in_array($activeSession->effective_status, ['open', 'awaiting_close'], true))
+                    <div class="small text-muted mt-1">Les présences et absences seront comptabilisées après la clôture de l’appel.</div>
+                @endif
             @else
                 <span class="badge bg-secondary mb-1">Aucune séance active</span>
                 <h4 class="mb-0 fw-bold text-muted">Prise des présences fermée</h4>
             @endif
         </div>
-        @if($activeSession)
-            <div class="d-flex gap-2">
+        <div class="d-flex gap-2">
+            <a href="{{ route('teacher.absence-alerts.index') }}" class="btn btn-outline-primary btn-sm">
+                Alertes d’absence ({{ $pendingAbsenceAlertsCount }})
+            </a>
+            @if($activeSession && in_array($activeSession->effective_status, ['open', 'awaiting_close'], true))
                 <button type="button" id="bulk-confirm-btn" class="btn btn-success btn-sm">
                     <i class="bi bi-check-all me-1"></i> Tout confirmer
                 </button>
                 <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#teacherManualModal">
                     <i class="bi bi-person-plus-fill me-1"></i> Ajout manuel
                 </button>
-            </div>
-        @endif
+                <form action="{{ route('teacher.sessions.close', $activeSession) }}" method="POST" onsubmit="return confirm('Clôturer l’appel et comptabiliser les présences et absences ?');">
+                    @csrf
+                    @method('PATCH')
+                    <button type="submit" class="btn btn-danger btn-sm">
+                        <i class="bi bi-stop-circle me-1"></i> Clôturer l’appel
+                    </button>
+                </form>
+            @endif
+        </div>
     </div>
 </div>
 
@@ -208,10 +229,14 @@
                                 <tr>
                                     <td class="fw-bold">{{ $absent->full_name }}</td>
                                     <td>
-                                        @if($absent->is_justified)
-                                            <span class="badge bg-info text-dark"><i class="bi bi-check-circle me-1"></i>Absence justifiée (Neutre)</span>
+                                        @if($absent->absence_status === 'pending')
+                                            <span class="badge bg-warning text-dark">Alerte en attente</span>
+                                        @elseif($absent->is_justified)
+                                            <span class="badge bg-info text-dark">Absence justifiée{{ $absent->absence_score !== null ? ' · '.$absent->absence_score.'/10' : '' }}</span>
+                                        @elseif($absent->absence_status === 'rejected')
+                                            <span class="badge bg-danger">Alerte refusée · 0/10</span>
                                         @else
-                                            <span class="badge bg-danger"><i class="bi bi-exclamation-circle me-1"></i>Non justifiée (Pèse 0/10)</span>
+                                            <span class="badge bg-danger">Non justifiée · 0/10</span>
                                         @endif
                                     </td>
                                     <td class="small text-muted">
@@ -219,7 +244,19 @@
                                     </td>
                                     <td class="text-end">
                                         @if($activeSession)
-                                            @if($absent->is_justified)
+                                            @if($absent->absence_status === 'pending')
+                                                <div class="d-inline-flex flex-wrap justify-content-end gap-1 align-items-center">
+                                                    <input type="number" class="form-control form-control-sm absence-score-input" min="0" max="10" step="0.1" placeholder="Note /10" aria-label="Note facultative" style="width: 90px;">
+                                                    <button type="button" class="btn btn-success btn-sm review-alert-btn"
+                                                        data-url="{{ route('api.teacher.sessions.absence-alert.update', [$activeSession, $absent]) }}" data-decision="justified">
+                                                        Accepter
+                                                    </button>
+                                                    <button type="button" class="btn btn-outline-danger btn-sm review-alert-btn"
+                                                        data-url="{{ route('api.teacher.sessions.absence-alert.update', [$activeSession, $absent]) }}" data-decision="rejected">
+                                                        Refuser
+                                                    </button>
+                                                </div>
+                                            @elseif($absent->is_justified)
                                                 <button type="button" class="btn btn-outline-secondary btn-sm remove-justif-btn" 
                                                         data-session="{{ $activeSession->id }}" data-student="{{ $absent->id }}">
                                                     Retirer justification
@@ -318,12 +355,16 @@
                 <div class="modal-body">
                     <p class="small text-muted mb-3">
                         Étudiant : <strong id="justif-student-name" class="text-dark"></strong><br>
-                        L'absence justifiée sera exclue du dénominateur et n'abaissera pas la moyenne de l'étudiant (RM-19).
+                        L'absence justifiée reste une absence, mais une note facultative sur 10 sera intégrée à la moyenne.
                     </p>
 
                     <div class="mb-3">
                         <label class="form-label small fw-bold">Motif obligatoire de la justification :</label>
                         <textarea id="justif-reason" class="form-control" rows="3" placeholder="Ex: Maladie attestée, mission académique, urgence familiale justifiée..." required></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label for="justif-score" class="form-label small fw-bold">Note facultative /10 :</label>
+                        <input id="justif-score" type="number" class="form-control" min="0" max="10" step="0.1">
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -552,6 +593,7 @@ document.addEventListener('DOMContentLoaded', function () {
             document.getElementById('justif-student-id').value = this.getAttribute('data-student');
             document.getElementById('justif-student-name').textContent = this.getAttribute('data-name');
             document.getElementById('justif-reason').value = '';
+            document.getElementById('justif-score').value = '';
             new bootstrap.Modal(document.getElementById('justifModal')).show();
         });
     });
@@ -563,6 +605,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const sessionId = document.getElementById('justif-session-id').value;
             const studentId = document.getElementById('justif-student-id').value;
             const reason = document.getElementById('justif-reason').value;
+            const score = document.getElementById('justif-score').value;
 
             fetch(`/api/teacher/sessions/${sessionId}/students/${studentId}/justification`, {
                 method: 'PUT',
@@ -571,7 +614,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     'X-CSRF-TOKEN': csrfToken,
                     'Accept': 'application/json'
                 },
-                body: JSON.stringify({ reason: reason })
+                body: JSON.stringify({ reason: reason, score: score === '' ? null : score })
             })
             .then(res => res.json())
             .then(data => {
@@ -581,6 +624,39 @@ document.addEventListener('DOMContentLoaded', function () {
             });
         });
     }
+
+    document.querySelectorAll('.review-alert-btn').forEach((button) => {
+        button.addEventListener('click', async () => {
+            const row = button.closest('tr');
+            const score = row.querySelector('.absence-score-input').value;
+            button.disabled = true;
+
+            try {
+                const response = await fetch(button.dataset.url, {
+                    method: 'PATCH',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                        'Accept': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        decision: button.dataset.decision,
+                        score: button.dataset.decision === 'justified' && score !== '' ? score : null,
+                    }),
+                });
+                const result = await response.json();
+
+                if (! response.ok) {
+                    throw new Error(result.message || 'Impossible de traiter cette alerte.');
+                }
+
+                window.location.reload();
+            } catch (error) {
+                window.alert(error.message || 'Erreur réseau. Réessayez.');
+                button.disabled = false;
+            }
+        });
+    });
 
     // 8. Retirer justification
     document.querySelectorAll('.remove-justif-btn').forEach(btn => {
@@ -607,4 +683,3 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 @endpush
-

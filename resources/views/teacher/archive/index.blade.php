@@ -75,6 +75,8 @@
                             <td>
                                 @if($session->effective_status === 'open')
                                     <span class="badge bg-success">En direct</span>
+                                @elseif($session->effective_status === 'awaiting_close')
+                                    <span class="badge bg-warning text-dark">Appel à clôturer</span>
                                 @elseif($session->effective_status === 'scheduled')
                                     <span class="badge bg-info text-dark">Programmée</span>
                                 @elseif($session->effective_status === 'cancelled')
@@ -107,4 +109,3 @@
     @endif
 </div>
 @endsection
-

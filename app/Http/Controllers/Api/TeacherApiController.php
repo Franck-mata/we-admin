@@ -229,7 +229,9 @@ class TeacherApiController extends Controller
                 return [
                     'id' => $st->id,
                     'full_name' => $st->full_name,
-                    'is_justified' => $justif !== null,
+                    'is_justified' => $justif?->status === 'justified',
+                    'absence_status' => $justif?->status,
+                    'absence_score' => $justif?->score,
                     'justification_reason' => $justif?->reason,
                 ];
             });
@@ -244,6 +246,7 @@ class TeacherApiController extends Controller
     {
         $request->validate([
             'reason' => ['required', 'string', 'max:500'],
+            'score' => ['nullable', 'numeric', 'between:0,10'],
         ]);
 
         // Impossible si présence confirmée
@@ -261,7 +264,12 @@ class TeacherApiController extends Controller
 
         $justification = AbsenceJustification::updateOrCreate(
             ['class_session_id' => $session->id, 'student_id' => $student->id],
-            ['reason' => trim($request->input('reason')), 'created_by' => $request->user()->id]
+            [
+                'reason' => trim($request->input('reason')),
+                'created_by' => $request->user()->id,
+                'status' => 'justified',
+                'score' => $request->input('score'),
+            ]
         );
 
         AttendanceAudit::create([
@@ -279,6 +287,64 @@ class TeacherApiController extends Controller
             'success' => true,
             'message' => 'Absence justifiée avec succès.',
             'justification' => $justification,
+        ]);
+    }
+
+    public function reviewAbsenceAlert(Request $request, ClassSession $session, Student $student): JsonResponse
+    {
+        $validated = $request->validate([
+            'decision' => ['required', 'in:justified,rejected'],
+            'score' => ['nullable', 'numeric', 'between:0,10', 'exclude_unless:decision,justified'],
+        ]);
+
+        $alert = AbsenceJustification::query()
+            ->where('class_session_id', $session->id)
+            ->where('student_id', $student->id)
+            ->where('status', 'pending')
+            ->first();
+
+        if ($alert === null) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Aucune alerte en attente pour cet étudiant et cette séance.',
+            ], 404);
+        }
+
+        $hasConfirmed = Attendance::query()
+            ->where('class_session_id', $session->id)
+            ->where('student_id', $student->id)
+            ->where('status', 'confirmed')
+            ->exists();
+
+        if ($hasConfirmed) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Une présence confirmée empêche de décider cette alerte comme une absence.',
+            ], 422);
+        }
+
+        $decision = $validated['decision'];
+        $alert->update([
+            'status' => $decision,
+            'score' => $decision === 'justified' ? ($validated['score'] ?? null) : null,
+        ]);
+
+        AttendanceAudit::create([
+            'attendance_id' => null,
+            'student_id' => $student->id,
+            'class_session_id' => $session->id,
+            'user_id' => $request->user()->id,
+            'action' => $decision === 'justified' ? 'approve_absence_alert' : 'reject_absence_alert',
+            'old_status' => 'pending',
+            'new_status' => $decision,
+            'created_at' => now(),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => $decision === 'justified' ? 'Absence justifiée.' : 'Alerte refusée.',
+            'status' => $alert->status,
+            'score' => $alert->score,
         ]);
     }
 

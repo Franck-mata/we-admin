@@ -99,6 +99,55 @@ class StatsServiceTest extends TestCase
         $this->assertEquals(50.0, $stats['attendance_rate']);
     }
 
+    public function test_unclosed_session_does_not_count_an_absence_until_the_teacher_closes_it(): void
+    {
+        $student = Student::factory()->create([
+            'enrolled_at' => Carbon::now()->subDays(3),
+        ]);
+        $session = ClassSession::factory()->create([
+            'course_id' => $this->course->id,
+            'starts_at' => Carbon::now()->subDays(2)->setTime(8, 0),
+            'ends_at' => Carbon::now()->subDays(2)->setTime(12, 0),
+            'status' => 'open',
+            'closed_at' => null,
+        ]);
+
+        $statsBeforeClosing = $this->service->getStudentStats($student);
+
+        $this->assertSame(0, $statsBeforeClosing['counted_sessions']);
+        $this->assertSame(0, $statsBeforeClosing['unjustified_count']);
+        $this->assertSame([], $statsBeforeClosing['history']);
+
+        $session->update([
+            'status' => 'closed',
+            'closed_at' => Carbon::now(),
+        ]);
+        $statsAfterClosing = $this->service->getStudentStats($student->fresh());
+
+        $this->assertSame(1, $statsAfterClosing['counted_sessions']);
+        $this->assertSame(1, $statsAfterClosing['unjustified_count']);
+        $this->assertSame('unjustified', $statsAfterClosing['history'][0]['status']);
+    }
+
+    public function test_cancelled_session_is_not_counted_even_if_it_has_a_closure_timestamp(): void
+    {
+        $student = Student::factory()->create([
+            'enrolled_at' => Carbon::now()->subDays(3),
+        ]);
+        ClassSession::factory()->cancelled()->create([
+            'course_id' => $this->course->id,
+            'starts_at' => Carbon::now()->subDays(2)->setTime(8, 0),
+            'ends_at' => Carbon::now()->subDays(2)->setTime(12, 0),
+            'closed_at' => Carbon::now()->subDays(2)->setTime(9, 0),
+        ]);
+
+        $stats = $this->service->getStudentStats($student);
+
+        $this->assertSame(0, $stats['counted_sessions']);
+        $this->assertSame(0, $stats['unjustified_count']);
+        $this->assertSame([], $stats['history']);
+    }
+
     public function test_rm14_leaderboard_sorting_order(): void
     {
         $s1 = ClassSession::factory()->create([
@@ -153,5 +202,15 @@ class StatsServiceTest extends TestCase
         $this->assertEquals($st1->id, $leaderboard[0]['student']->id); // 100%, 10.0
         $this->assertEquals($st2->id, $leaderboard[1]['student']->id); // 100%, 8.0
         $this->assertEquals($st3->id, $leaderboard[2]['student']->id); // 0%, 0.0
+    }
+
+    public function test_leaderboard_includes_all_students_across_multiple_database_chunks(): void
+    {
+        Student::factory()->count(501)->create();
+
+        $leaderboard = $this->service->getLeaderboard();
+
+        $this->assertCount(501, $leaderboard);
+        $this->assertSame(0, $leaderboard->first()['stats']['counted_sessions']);
     }
 }

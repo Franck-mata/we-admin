@@ -58,6 +58,9 @@
                     <a href="{{ route('teacher.today') }}" class="btn btn-primary btn-sm">
                         <i class="bi bi-check2-square me-1"></i> Ouvrir l'appel nominal
                     </a>
+                    <a href="{{ route('teacher.absence-alerts.index') }}" class="btn btn-outline-primary btn-sm">
+                        Alertes d'absence ({{ $pendingAbsenceAlertsCount }})
+                    </a>
                 </div>
             </div>
         @else
@@ -68,6 +71,9 @@
                 </div>
                 <a href="{{ route('teacher.sessions.index') }}" class="btn btn-outline-primary btn-sm mt-2 mt-md-0">
                     <i class="bi bi-play-circle me-1"></i> Ouvrir ou programmer une séance
+                </a>
+                <a href="{{ route('teacher.absence-alerts.index') }}" class="btn btn-outline-primary btn-sm mt-2 mt-md-0">
+                    Alertes d'absence ({{ $pendingAbsenceAlertsCount }})
                 </a>
             </div>
         @endif

@@ -3,12 +3,17 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\AbsenceJustification;
+use App\Models\Attendance;
+use App\Models\AttendanceAudit;
+use App\Models\ClassSession;
 use App\Models\Student;
 use App\Services\AttendanceService;
 use App\Services\StatsService;
 use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class StudentApiController extends Controller
 {
@@ -101,5 +106,85 @@ class StudentApiController extends Controller
         $stats = $this->statsService->getStudentStats($student);
 
         return response()->json($stats);
+    }
+
+    public function alertAbsence(Request $request, ClassSession $session): JsonResponse
+    {
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'min:5', 'max:1000'],
+        ]);
+
+        $student = Student::where('user_id', $request->user()->id)->firstOrFail();
+
+        if ($session->isCancelled() || ! $session->ends_at->isPast()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Vous pouvez signaler une absence après la fin d’une séance non annulée.',
+            ], 422);
+        }
+
+        if ($student->enrolled_at === null || $session->starts_at->lt($student->enrolled_at->copy()->subHours(4))) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Cette séance est antérieure à votre inscription.',
+            ], 422);
+        }
+
+        if (Attendance::query()
+            ->where('class_session_id', $session->id)
+            ->where('student_id', $student->id)
+            ->whereIn('status', ['pending', 'confirmed'])
+            ->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Une présence est déjà enregistrée pour cette séance.',
+            ], 422);
+        }
+
+        $alert = DB::transaction(function () use ($request, $session, $student, $validated): AbsenceJustification {
+            $alert = AbsenceJustification::query()
+                ->where('class_session_id', $session->id)
+                ->where('student_id', $student->id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($alert !== null && $alert->status !== 'rejected') {
+                abort(409, 'Une alerte pour cette absence a déjà été soumise ou décidée.');
+            }
+
+            if ($alert === null) {
+                $alert = new AbsenceJustification([
+                    'class_session_id' => $session->id,
+                    'student_id' => $student->id,
+                ]);
+            }
+
+            $alert->fill([
+                'reason' => trim($validated['reason']),
+                'created_by' => $request->user()->id,
+                'status' => 'pending',
+                'score' => null,
+            ]);
+            $alert->save();
+
+            AttendanceAudit::create([
+                'attendance_id' => null,
+                'student_id' => $student->id,
+                'class_session_id' => $session->id,
+                'user_id' => $request->user()->id,
+                'action' => 'absence_alert',
+                'old_status' => null,
+                'new_status' => 'pending',
+                'created_at' => now(),
+            ]);
+
+            return $alert;
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Votre alerte a été envoyée à l’enseignant.',
+            'status' => $alert->status,
+        ], 201);
     }
 }

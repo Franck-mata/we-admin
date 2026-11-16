@@ -83,7 +83,17 @@
                 <tr>
                     <td class="text-center">{{ $idx + 1 }}</td>
                     <td class="fw-bold">{{ $ab->full_name }}</td>
-                    <td>{{ $ab->is_justified ? 'Justifié (Neutre)' : 'Non justifié (Cote 0)' }}</td>
+                    <td>
+                        @if($ab->is_justified)
+                            Absence justifiée{{ $ab->absence_score !== null ? ' ('.$ab->absence_score.'/10)' : '' }}
+                        @elseif($ab->absence_status === 'pending')
+                            Alerte en attente
+                        @elseif($ab->absence_status === 'rejected')
+                            Alerte refusée (cote 0)
+                        @else
+                            Non justifiée (cote 0)
+                        @endif
+                    </td>
                     <td>{{ $ab->justification_reason ?? '-' }}</td>
                 </tr>
             @empty
@@ -104,4 +114,3 @@
     </div>
 </body>
 </html>
-

@@ -133,7 +133,11 @@
                             <td class="fw-bold">{{ $ab->full_name }}</td>
                             <td>
                                 @if($ab->is_justified)
-                                    <span class="badge bg-info text-dark">Absence justifiée (Neutre)</span>
+                                    <span class="badge bg-info text-dark">Absence justifiée{{ $ab->absence_score !== null ? ' · '.$ab->absence_score.'/10' : '' }}</span>
+                                @elseif($ab->absence_status === 'pending')
+                                    <span class="badge bg-warning text-dark">Alerte en attente</span>
+                                @elseif($ab->absence_status === 'rejected')
+                                    <span class="badge bg-danger">Alerte refusée (0/10)</span>
                                 @else
                                     <span class="badge bg-danger">Non justifiée (0/10)</span>
                                 @endif
@@ -153,4 +157,3 @@
     </div>
 </div>
 @endsection
-

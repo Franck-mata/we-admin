@@ -106,11 +106,11 @@ class ClassSession extends Model
             return 'scheduled';
         }
 
-        if ($now->gte($this->opens_at) && $now->lt($this->ends_at)) {
-            return 'open';
+        if ($now->gte($this->ends_at)) {
+            return 'awaiting_close';
         }
 
-        return 'closed';
+        return 'open';
     }
 
     /**

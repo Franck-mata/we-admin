@@ -20,6 +20,12 @@ mkdir -p "$HTDOCS_DIR/uploads/avatars"
 echo "=== Copie des fichiers publics vers htdocs racine ==="
 cp -r public/* "$HTDOCS_DIR/"
 
+# Les bibliothèques JS locales (Chart.js, html5-qrcode, qrcode) sont indispensables
+# aux tableaux de bord et au scanner. On les copie explicitement.
+if [ -d public/vendor ]; then
+    cp -r public/vendor "$HTDOCS_DIR/"
+fi
+
 cat << 'EOF' > "$HTDOCS_DIR/index.php"
 <?php
 
@@ -36,21 +42,33 @@ require __DIR__.'/core/vendor/autoload.php';
 
 $app = require_once __DIR__.'/core/bootstrap/app.php';
 
+$app->usePublicPath(__DIR__);
+
 $app->handleRequest(Request::capture());
 EOF
 
+# IMPORTANT : PAS de redirection HTTP->HTTPS ici.
+# La redirection HTTPS est gérée par le panneau de contrôle InfinityFree (SSL > Force HTTPS)
+# et par Laravel (URL::forceScheme) pour la génération de liens.
+# Mettre une redirection ici provoque ERR_TOO_MANY_REDIRECTS à cause du reverse-proxy.
 cat << 'EOF' > "$HTDOCS_DIR/.htaccess"
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
-    # Forcer HTTPS si supporté
-    RewriteCond %{HTTPS} off
-    RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+    # Handle Authorization Header
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 
-    # Interdire l'accès aux fichiers cachés
-    RewriteRule (^|/)\.(?!well-known) - [F]
+    # Handle X-XSRF-Token Header
+    RewriteCond %{HTTP:x-xsrf-token} .
+    RewriteRule .* - [E=HTTP_X_XSRF_TOKEN:%{HTTP:X-XSRF-Token}]
 
-    # Redirection vers index.php
+    # Redirect Trailing Slashes If Not A Folder...
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_URI} (.+)/$
+    RewriteRule ^ %1 [L,R=301]
+
+    # Send Requests To Front Controller (Laravel)...
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
@@ -75,6 +93,12 @@ cat << 'EOF' > "$CORE_DIR/.htaccess"
     Deny from all
 </IfModule>
 EOF
+
+# Ecriture sans BOM (cat n'en ajoute pas) : un BOM en tête de .htaccess provoque une erreur 500 Apache.
+
+# Ne jamais livrer les caches compilés localement : ils référencent des paquets
+# de développement absents en production et provoquent une erreur 500.
+find "$CORE_DIR/bootstrap/cache" -maxdepth 1 -type f -name "*.php" -delete
 
 rm -rf "$CORE_DIR/storage/framework/cache/data/*"
 rm -rf "$CORE_DIR/storage/framework/views/*"

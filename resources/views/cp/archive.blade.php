@@ -54,6 +54,8 @@
                             <td>
                                 @if($status === 'open')
                                     <span class="badge bg-success">En direct</span>
+                                @elseif($status === 'awaiting_close')
+                                    <span class="badge bg-warning text-dark">Appel à clôturer</span>
                                 @elseif($status === 'scheduled')
                                     <span class="badge bg-info text-dark">Programmée</span>
                                 @elseif($status === 'cancelled')
@@ -81,4 +83,3 @@
     @endif
 </div>
 @endsection
-

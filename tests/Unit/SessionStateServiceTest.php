@@ -72,13 +72,13 @@ class SessionStateServiceTest extends TestCase
         Carbon::setTestNow(Carbon::create(2026, 11, 10, 11, 59, 59, 'Africa/Kinshasa'));
         $this->assertEquals('open', $this->service->getEffectiveStatus($session));
 
-        // 5. Dès l'heure de fin (12:00:00) -> closed automatiquement sans cron
+        // 5. Après la fin prévue, le professeur doit encore clôturer l'appel.
         Carbon::setTestNow(Carbon::create(2026, 11, 10, 12, 0, 0, 'Africa/Kinshasa'));
-        $this->assertEquals('closed', $this->service->getEffectiveStatus($session));
-        $this->assertTrue($session->isClosed());
+        $this->assertEquals('awaiting_close', $this->service->getEffectiveStatus($session));
+        $this->assertFalse($session->isClosed());
         $this->assertFalse($session->isOpen());
 
-        // 6. Si closed_at est renseigné manuellement -> closed
+        // 6. Si le professeur clôture la séance -> closed
         $session->closed_at = Carbon::now();
         $this->assertEquals('closed', $this->service->getEffectiveStatus($session));
 

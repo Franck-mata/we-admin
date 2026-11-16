@@ -50,42 +50,46 @@
 
             <!-- Géolocalisation ISIPA -->
             <div class="card shadow-sm border-0 mb-4">
-                <div class="card-header bg-white py-3">
+                <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <h5 class="mb-0 fw-bold"><i class="bi bi-geo-alt-fill text-danger me-2"></i>Périmètre GPS - ISIPA Shaumba</h5>
+                    <button type="button" id="btn-detect-gps" class="btn btn-outline-danger btn-sm">
+                        <i class="bi bi-crosshair me-1"></i> Capturer ma position actuelle ici
+                    </button>
                 </div>
                 <div class="card-body">
                     <div class="alert alert-light border small text-muted mb-3">
                         <i class="bi bi-info-circle me-1"></i> <strong>Règle RM-05 :</strong> Le serveur vérifie que l'étudiant et le CP sont situés dans le rayon de l'institut avec une précision suffisante. Les coordonnées ci-dessous définissent le centre du campus ISIPA Shaumba.
                     </div>
+                    <div id="gps-feedback" class="alert alert-info small d-none mb-3"></div>
 
                     <div class="row g-3">
                         <div class="col-md-6">
                             <label class="form-label fw-bold small">Latitude ISIPA Shaumba :</label>
-                            <input type="number" step="0.00000001" name="geo_lat" class="form-control" 
+                            <input type="number" step="0.00000001" name="geo_lat" id="geo_lat" class="form-control" 
                                    value="{{ old('geo_lat', $settings->geo_lat) }}" required>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label fw-bold small">Longitude ISIPA Shaumba :</label>
-                            <input type="number" step="0.00000001" name="geo_lng" class="form-control" 
+                            <input type="number" step="0.00000001" name="geo_lng" id="geo_lng" class="form-control" 
                                    value="{{ old('geo_lng', $settings->geo_lng) }}" required>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label fw-bold small">Rayon autorisé (mètres) :</label>
                             <div class="input-group">
-                                <input type="number" name="geo_radius_m" class="form-control" 
-                                       value="{{ old('geo_radius_m', $settings->geo_radius_m) }}" min="10" max="5000" required>
+                                <input type="number" name="geo_radius_m" id="geo_radius_m" class="form-control" 
+                                       value="{{ old('geo_radius_m', $settings->geo_radius_m ?? 350) }}" min="10" max="5000" required>
                                 <span class="input-group-text">mètres</span>
                             </div>
-                            <div class="form-text small">Défaut : 100 m. À ajuster après tests terrain.</div>
+                            <div class="form-text small">Conseillé : 350 m pour couvrir l'ensemble du campus et salles fermées.</div>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label fw-bold small">Précision GPS maximale admise :</label>
                             <div class="input-group">
-                                <input type="number" name="geo_max_accuracy_m" class="form-control" 
-                                       value="{{ old('geo_max_accuracy_m', $settings->geo_max_accuracy_m) }}" min="5" max="500" required>
+                                <input type="number" name="geo_max_accuracy_m" id="geo_max_accuracy_m" class="form-control" 
+                                       value="{{ old('geo_max_accuracy_m', $settings->geo_max_accuracy_m ?? 150) }}" min="5" max="500" required>
                                 <span class="input-group-text">mètres</span>
                             </div>
-                            <div class="form-text small">Défaut : 50 m. Rejette les localisations trop imprécises.</div>
+                            <div class="form-text small">Conseillé : 150 m pour éviter le rejet des téléphones en intérieur.</div>
                         </div>
                     </div>
                 </div>
@@ -220,4 +224,65 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const btn = document.getElementById('btn-detect-gps');
+    const feedback = document.getElementById('gps-feedback');
+    const latInput = document.getElementById('geo_lat');
+    const lngInput = document.getElementById('geo_lng');
+
+    if (btn) {
+        btn.addEventListener('click', function () {
+            if (!navigator.geolocation) {
+                alert('La géolocalisation n\'est pas supportée par votre navigateur.');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Acquisition satellite en cours...';
+            feedback.classList.remove('d-none');
+            feedback.textContent = 'Connexion aux satellites GPS et API de précision... Veuillez patienter quelques secondes.';
+
+            navigator.geolocation.getCurrentPosition(
+                function (position) {
+                    const lat = position.coords.latitude;
+                    const lng = position.coords.longitude;
+                    const accuracy = Math.round(position.coords.accuracy);
+
+                    latInput.value = lat.toFixed(7);
+                    lngInput.value = lng.toFixed(7);
+
+                    feedback.className = 'alert alert-success small mb-3';
+                    feedback.innerHTML = `<strong>Coordonnées capturées avec succès !</strong><br>` +
+                        `Latitude : ${lat.toFixed(7)}, Longitude : ${lng.toFixed(7)} (Précision : ±${accuracy} m).<br>` +
+                        `Cliquez sur <em>« Enregistrer les réglages »</em> au bas de la page pour valider.`;
+
+                    // Reverse geocoding gratuit via BigDataCloud pour confirmer le quartier
+                    fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=fr`)
+                        .then(r => r.json())
+                        .then(data => {
+                            if (data && (data.locality || data.city)) {
+                                feedback.innerHTML += `<br><span class="text-muted"><i class="bi bi-geo-alt"></i> Localité détectée : ${data.locality || data.city}, ${data.countryName || 'RDC'}</span>`;
+                            }
+                        })
+                        .catch(() => {});
+
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="bi bi-check-circle me-1"></i> Position capturée !';
+                },
+                function (err) {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="bi bi-crosshair me-1"></i> Réessayer la capture';
+                    feedback.className = 'alert alert-danger small mb-3';
+                    feedback.textContent = 'Impossible d\'obtenir la position GPS. Vérifiez que la localisation est activée dans votre navigateur.';
+                },
+                { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+            );
+        });
+    }
+});
+</script>
+@endpush
 
