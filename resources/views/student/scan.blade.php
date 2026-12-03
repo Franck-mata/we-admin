@@ -3,23 +3,6 @@
 @section('title', 'Scanner le QR Code - WeAdmin')
 @section('page-title', 'Scanner le QR Code')
 
-@section('sidebar-menu')
-    <li class="nav-item">
-        <a href="{{ route('student.dashboard') }}" class="nav-link">
-            <i class="bi bi-speedometer2"></i> Mon tableau de bord
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('student.scan') }}" class="nav-link active">
-            <i class="bi bi-qr-code-scan"></i> Scanner le QR Code
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('student.history') }}" class="nav-link">
-            <i class="bi bi-clock-history"></i> Historique de présence
-        </a>
-    </li>
-@endsection
 
 @push('styles')
 <style>
@@ -68,16 +51,22 @@
                 <div class="card-body p-4">
                     <!-- Écran initial : geste utilisateur pour démarrer la caméra (Section 11.2) -->
                     <div id="start-step">
-                        <div class="mb-3 text-primary display-4">
+                        <div class="mb-2 text-primary display-4">
                             <i class="bi bi-qr-code-scan"></i>
                         </div>
+                        <div id="device-detection-badge" class="mb-3"></div>
                         <h5 class="fw-bold mb-2">{{ $activeSession->course->title }}</h5>
-                        <p class="text-muted small mb-4">
+                        <p class="text-muted small mb-3">
                             Pour valider votre présence, autorisez l'accès à votre <strong>caméra</strong> et à votre <strong>position GPS</strong> (à l'ISIPA Shaumba).
                         </p>
-                        <button type="button" id="start-scan-btn" class="btn btn-primary btn-lg px-4 mb-3 shadow-sm">
-                            <i class="bi bi-camera-video-fill me-1"></i> Démarrer la caméra
-                        </button>
+                        <div class="alert alert-light border small text-start mb-3 p-2 d-inline-block text-muted">
+                            <i class="bi bi-shield-check text-success me-1"></i> <strong>Connexion sécurisée :</strong> Votre position et votre caméra ne sont utilisées que pour valider ce cours.
+                        </div>
+                        <div>
+                            <button type="button" id="start-scan-btn" class="btn btn-primary btn-lg px-4 mb-2 shadow-sm">
+                                <i class="bi bi-camera-video-fill me-1"></i> Autoriser & Démarrer le scanner
+                            </button>
+                        </div>
                     </div>
 
                     <!-- Viseur Caméra interactif -->
@@ -187,11 +176,60 @@ document.addEventListener('DOMContentLoaded', function () {
     let isProcessing = false;
     let availableCameras = [];
     let currentCameraIndex = 0;
+    let cachedStudentCoords = null;
+    let locationAcquiringPromise = null;
 
-    startScanBtn.addEventListener('click', () => startCamera());
+    // Détection OS / Navigateur (iOS Safari vs Android Chrome)
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+    const isAndroid = /Android/.test(navigator.userAgent);
+    const badgeContainer = document.getElementById('device-detection-badge');
+    if (badgeContainer) {
+        if (window.WeAdminGeo) {
+            const env = window.WeAdminGeo.detectEnvironment();
+            if (env.inWebView) {
+                badgeContainer.innerHTML = window.WeAdminGeo.getTroubleshootingGuide();
+            } else if (env.isIOS) {
+                badgeContainer.innerHTML = '<span class="badge bg-light text-dark border px-3 py-2 shadow-sm"><i class="bi bi-apple me-1"></i> Système détecté : <strong>iPhone / iOS Safari</strong></span>';
+            } else if (env.isAndroid) {
+                badgeContainer.innerHTML = '<span class="badge bg-light text-dark border px-3 py-2 shadow-sm"><i class="bi bi-android2 text-success me-1"></i> Système détecté : <strong>Android / Chrome</strong></span>';
+            } else {
+                badgeContainer.innerHTML = '<span class="badge bg-light text-dark border px-3 py-2 shadow-sm"><i class="bi bi-phone me-1"></i> Appareil connecté</span>';
+            }
+        } else if (isIOS) {
+            badgeContainer.innerHTML = '<span class="badge bg-light text-dark border px-3 py-2 shadow-sm"><i class="bi bi-apple me-1"></i> Système détecté : <strong>iPhone / iOS Safari</strong></span>';
+        } else if (isAndroid) {
+            badgeContainer.innerHTML = '<span class="badge bg-light text-dark border px-3 py-2 shadow-sm"><i class="bi bi-android2 text-success me-1"></i> Système détecté : <strong>Android / Chrome</strong></span>';
+        } else {
+            badgeContainer.innerHTML = '<span class="badge bg-light text-dark border px-3 py-2 shadow-sm"><i class="bi bi-phone me-1"></i> Appareil mobile détecté</span>';
+        }
+    }
+
+    function handleStartClick() {
+        // Déclenchement SYNCHRONE de l'acquisition GPS dans le geste utilisateur (Point 3)
+        if (window.WeAdminGeo) {
+            locationAcquiringPromise = window.WeAdminGeo.acquirePosition()
+                .then(pos => {
+                    if (pos && pos.coords) {
+                        cachedStudentCoords = {
+                            lat: pos.coords.latitude,
+                            lng: pos.coords.longitude,
+                            accuracy: pos.coords.accuracy
+                        };
+                    }
+                    return cachedStudentCoords;
+                })
+                .catch(err => {
+                    console.warn('[WeAdmin Scan] Localisation geste utilisateur :', err);
+                    return null;
+                });
+        }
+        startCamera();
+    }
+
+    startScanBtn.addEventListener('click', handleStartClick);
     scanRetryBtn.addEventListener('click', () => {
         scanErrorStep.classList.add('d-none');
-        startCamera();
+        handleStartClick();
     });
 
     if (scanStopBtn) {
@@ -246,6 +284,25 @@ document.addEventListener('DOMContentLoaded', function () {
         if (cameraLoading) cameraLoading.classList.remove('d-none');
 
         try {
+            // Déclenchement simultané de la caméra ET de la géolocalisation pour que la position soit prête dès le scan
+            if (!cachedStudentCoords && window.WeAdminLocation) {
+                locationAcquiringPromise = window.WeAdminLocation.getPrecisePosition(250, 8000)
+                    .then(pos => {
+                        if (pos && pos.coords) {
+                            cachedStudentCoords = {
+                                lat: pos.coords.latitude,
+                                lng: pos.coords.longitude,
+                                accuracy: pos.coords.accuracy
+                            };
+                        }
+                        return cachedStudentCoords;
+                    })
+                    .catch(err => {
+                        console.warn('[WeAdmin Scan] Localisation :', err);
+                        return null;
+                    });
+            }
+
             // 1. Déclenchement explicite de l'autorisation caméra native (évite l'écran noir sur Android/iOS)
             if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
                 try {
@@ -321,7 +378,6 @@ document.addEventListener('DOMContentLoaded', function () {
             scannerViewStep.classList.add('d-none');
             if (cameraLoading) cameraLoading.classList.add('d-none');
 
-            const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
             let guide = '';
             if (isIOS) {
                 guide = 'Sur Safari iOS : vérifiez que l\'accès à l\'appareil photo est autorisé dans Réglages > Safari > Appareil photo. Si l\'application est sur l\'écran d\'accueil, utilisez le bouton « Téléverser une photo » ci-dessous.';
@@ -332,7 +388,17 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    function onQrCodeScanned(qrCodeMessage) {
+    // Empreinte matérielle persistante du téléphone
+    function getDeviceFingerprint() {
+        let fp = localStorage.getItem('weadmin_device_fp');
+        if (!fp) {
+            fp = 'dev_' + Math.random().toString(36).substring(2, 15) + '_' + Date.now().toString(36);
+            localStorage.setItem('weadmin_device_fp', fp);
+        }
+        return fp;
+    }
+
+    async function onQrCodeScanned(qrCodeMessage) {
         if (isProcessing) return;
         isProcessing = true;
 
@@ -343,19 +409,51 @@ document.addEventListener('DOMContentLoaded', function () {
         scannerViewStep.classList.add('d-none');
         submittingStep.classList.remove('d-none');
 
-        window.WeAdminLocation.getPrecisePosition(Number(@json($activeSession->course->settings->geo_max_accuracy_m ?? 50)))
-            .then(position => {
-                sendScan(qrCodeMessage, position.coords.latitude, position.coords.longitude, position.coords.accuracy);
-            })
-            .catch(error => {
-                submittingStep.classList.add('d-none');
-                isProcessing = false;
-                const message = error.message || 'Position GPS indisponible. Autorisez la localisation précise et réessayez.';
-                showScanError('Position GPS indisponible', message, 'Activez la localisation précise pour ce site, puis réessayez à proximité du campus.');
-            });
+        const deviceFp = getDeviceFingerprint();
+
+        let coords = cachedStudentCoords;
+        if (!coords && locationAcquiringPromise) {
+            try {
+                // Attente courte si la position était en cours d'acquisition
+                const timeoutWait = new Promise(r => setTimeout(r, 2500));
+                await Promise.race([locationAcquiringPromise, timeoutWait]);
+                coords = cachedStudentCoords;
+            } catch (e) {}
+        }
+
+        if (!coords && window.WeAdminLocation) {
+            try {
+                const pos = await window.WeAdminLocation.getPrecisePosition(250, 4000);
+                if (pos && pos.coords) {
+                    coords = {
+                        lat: pos.coords.latitude,
+                        lng: pos.coords.longitude,
+                        accuracy: pos.coords.accuracy
+                    };
+                }
+            } catch (e) {}
+        }
+
+        if (coords) {
+            sendScan(qrCodeMessage, coords.lat, coords.lng, coords.accuracy, deviceFp);
+        } else {
+            // Tentative ultime de localisation rapide avant rejet (Point 3 : ne jamais rejeter faute de coordonnées)
+            try {
+                const retryPos = window.WeAdminGeo ? await window.WeAdminGeo.acquirePosition({ forceRefresh: true }) : null;
+                if (retryPos && retryPos.coords) {
+                    sendScan(qrCodeMessage, retryPos.coords.latitude, retryPos.coords.longitude, retryPos.coords.accuracy, deviceFp);
+                    return;
+                }
+            } catch (err) {}
+
+            isProcessing = false;
+            submittingStep.classList.add('d-none');
+            const guide = window.WeAdminGeo ? window.WeAdminGeo.getTroubleshootingGuide() : '';
+            showScanError('Position GPS requise', 'Impossible d\'obtenir votre position géographique pour valider le scan dans la salle.', guide);
+        }
     }
 
-    function sendScan(token, lat, lng, accuracy) {
+    function sendScan(token, lat, lng, accuracy, deviceFingerprint = null) {
         fetch('{{ route("api.student.scan") }}', {
             method: 'POST',
             headers: {
@@ -367,7 +465,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 token: token,
                 lat: lat,
                 lng: lng,
-                accuracy: accuracy
+                accuracy: accuracy,
+                device_fingerprint: deviceFingerprint
             })
         })
         .then(response => response.json()
@@ -385,10 +484,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 successMessage.textContent = body.message;
             } else {
                 let guide = '';
-                if (body.code === 'OUT_OF_ZONE' || body.code === 'LOW_ACCURACY') {
-                    guide = 'Rapprochez-vous de l\'ISIPA Shaumba et activez la localisation de haute précision sur votre appareil.';
+                if (body.code === 'OUT_OF_ZONE' || body.code === 'LOW_ACCURACY' || body.code === 'GEO_MISSING') {
+                    guide = window.WeAdminGeo ? window.WeAdminGeo.getTroubleshootingGuide(body.code) : '';
                 }
-                showScanError('Refus du serveur', body.message || 'Échec de validation.', guide);
+                showScanError('Validation refusée', body.message || 'Échec de validation.', guide);
             }
         })
         .catch(err => {
@@ -402,7 +501,7 @@ document.addEventListener('DOMContentLoaded', function () {
         scanErrorTitle.textContent = title;
         scanErrorMsg.textContent = message;
         if (guide) {
-            scanErrorGuide.textContent = guide;
+            scanErrorGuide.innerHTML = guide;
             scanErrorGuide.classList.remove('d-none');
         } else {
             scanErrorGuide.classList.add('d-none');

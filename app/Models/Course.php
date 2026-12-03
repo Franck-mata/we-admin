@@ -22,11 +22,22 @@ class Course extends Model
     protected $fillable = [
         'title',
         'code',
+        'type',
+        'auditoire_id',
         'teacher_id',
+        'created_by_user_id',
         'institution_name',
         'academic_year',
         'promotion',
     ];
+
+    /**
+     * Auditoire auquel ce cours est rattaché.
+     */
+    public function auditoire(): BelongsTo
+    {
+        return $this->belongsTo(Auditoire::class, 'auditoire_id');
+    }
 
     /**
      * Titulaire du cours.

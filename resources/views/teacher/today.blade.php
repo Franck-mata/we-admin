@@ -3,43 +3,6 @@
 @section('title', 'Appel nominal d\'aujourd\'hui - WeAdmin')
 @section('page-title', 'Appel nominal en direct')
 
-@section('sidebar-menu')
-    <li class="nav-item">
-        <a href="{{ route('teacher.dashboard') }}" class="nav-link">
-            <i class="bi bi-speedometer2"></i> Tableau de bord
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('teacher.today') }}" class="nav-link active">
-            <i class="bi bi-calendar-check"></i> Appel d'aujourd'hui
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('teacher.sessions.index') }}" class="nav-link">
-            <i class="bi bi-clock-history"></i> Séances
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('teacher.students.index') }}" class="nav-link">
-            <i class="bi bi-mortarboard-fill"></i> Liste des étudiants
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('teacher.cp-accounts.index') }}" class="nav-link">
-            <i class="bi bi-people-fill"></i> Comptes CP / CPA
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('teacher.settings.edit') }}" class="nav-link">
-            <i class="bi bi-gear-fill"></i> Réglages du cours
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('teacher.exports.index') }}" class="nav-link">
-            <i class="bi bi-file-earmark-spreadsheet-fill"></i> Exports
-        </a>
-    </li>
-@endsection
 
 @section('content')
 <div class="row mb-4">
@@ -67,10 +30,21 @@
                 <h4 class="mb-0 fw-bold text-muted">Prise des présences fermée</h4>
             @endif
         </div>
-        <div class="d-flex gap-2">
+        <div class="d-flex flex-wrap gap-2">
             <a href="{{ route('teacher.absence-alerts.index') }}" class="btn btn-outline-primary btn-sm">
                 Alertes d’absence ({{ $pendingAbsenceAlertsCount }})
             </a>
+            @if($activeSession)
+                <a href="{{ route('teacher.exports.session.pdf', $activeSession) }}" class="btn btn-outline-danger btn-sm" target="_blank">
+                    <i class="bi bi-file-earmark-pdf me-1"></i> PDF du jour
+                </a>
+                <a href="{{ route('teacher.exports.session.word', $activeSession) }}" class="btn btn-outline-info btn-sm">
+                    <i class="bi bi-file-earmark-word me-1"></i> Word du jour
+                </a>
+                <a href="{{ route('teacher.exports.session.excel', $activeSession) }}" class="btn btn-outline-success btn-sm">
+                    <i class="bi bi-file-earmark-excel me-1"></i> Excel
+                </a>
+            @endif
             @if($activeSession && in_array($activeSession->effective_status, ['open', 'awaiting_close'], true))
                 <button type="button" id="bulk-confirm-btn" class="btn btn-success btn-sm">
                     <i class="bi bi-check-all me-1"></i> Tout confirmer
@@ -78,13 +52,12 @@
                 <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#teacherManualModal">
                     <i class="bi bi-person-plus-fill me-1"></i> Ajout manuel
                 </button>
-                <form action="{{ route('teacher.sessions.close', $activeSession) }}" method="POST" onsubmit="return confirm('Clôturer l’appel et comptabiliser les présences et absences ?');">
-                    @csrf
-                    @method('PATCH')
-                    <button type="submit" class="btn btn-danger btn-sm">
-                        <i class="bi bi-stop-circle me-1"></i> Clôturer l’appel
-                    </button>
-                </form>
+                @php
+                    $pendingCount = $attendances->where('status', 'pending')->count();
+                @endphp
+                <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#closeSessionModal">
+                    <i class="bi bi-stop-circle me-1"></i> Clôturer l’appel
+                </button>
             @endif
         </div>
     </div>
@@ -263,6 +236,7 @@
                                                 </button>
                                             @else
                                                 <button type="button" class="btn btn-outline-info btn-sm open-justif-modal" 
+                                                        data-bs-toggle="modal" data-bs-target="#justifModal"
                                                         data-session="{{ $activeSession->id }}" data-student="{{ $absent->id }}" data-name="{{ $absent->full_name }}">
                                                     <i class="bi bi-pencil me-1"></i> Justifier
                                                 </button>
@@ -297,7 +271,7 @@
             <form id="teacher-manual-form">
                 <div class="modal-body">
                     <div class="alert alert-info small mb-3">
-                        <i class="bi bi-info-circle me-1"></i> La présence sera créée avec le statut <strong>Confirmé</strong> et la cote calculée selon l'<strong>heure actuelle du serveur</strong> (RM-06).
+                        <i class="bi bi-info-circle me-1"></i> La présence sera créée avec le statut <strong>Confirmé</strong> et la cote calculée selon l'<strong>heure actuelle </strong>.
                     </div>
 
                     <div id="teacher-modal-error" class="alert alert-danger small d-none"></div>
@@ -320,9 +294,19 @@
                         </div>
                     </div>
 
-                    <div class="mb-3">
-                        <label class="form-label small fw-bold">Prénom :</label>
-                        <input type="text" id="tm_first_name" class="form-control" required>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-5">
+                            <label class="form-label small fw-bold">Prénom :</label>
+                            <input type="text" id="tm_first_name" class="form-control" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Heure d'arrivée :</label>
+                            <input type="time" id="tm_arrived_at" class="form-control" value="{{ now(config('app.timezone'))->format('H:i') }}">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold">Cote /10 :</label>
+                            <input type="number" id="tm_score" class="form-control" min="0" max="10" step="0.5" placeholder="Auto">
+                        </div>
                     </div>
 
                     <div class="mb-3">
@@ -341,6 +325,71 @@
     </div>
 </div>
 
+<!-- Modal Clôture Sécurisée de la Séance -->
+@if($activeSession)
+<div class="modal fade" id="closeSessionModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-light">
+                <h5 class="modal-title fw-bold text-danger">
+                    <i class="bi bi-stop-circle me-2"></i>Clôturer l'appel de la séance
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+            </div>
+            <div class="modal-body">
+                @php
+                    $pendingStudents = $attendances->where('status', 'pending');
+                    $pendingCount = $pendingStudents->count();
+                @endphp
+
+                @if($pendingCount > 0)
+                    <div class="alert alert-warning mb-3">
+                        <div class="fw-bold mb-1"><i class="bi bi-exclamation-triangle-fill me-1"></i> Attention : Il reste {{ $pendingCount }} présence(s) en attente de confirmation !</div>
+                        <p class="small mb-2">Les présences non confirmées ne seront pas comptabilisées pour ces étudiants lors de la clôture :</p>
+                        <div class="bg-white p-2 rounded border" style="max-height: 140px; overflow-y: auto;">
+                            <ul class="list-unstyled mb-0 small">
+                                @foreach($pendingStudents as $pendingAtt)
+                                    <li class="py-1 border-bottom d-flex justify-content-between align-items-center">
+                                        <span><strong>{{ $pendingAtt->student->full_name }}</strong> ({{ $pendingAtt->arrived_at->format('H:i') }})</span>
+                                        <span class="badge bg-warning text-dark">{{ $pendingAtt->score }}/10</span>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    </div>
+                    <p class="small text-muted mb-0">Que souhaitez-vous faire pour ces étudiants avant de clôturer ?</p>
+                @else
+                    <div class="alert alert-success mb-3">
+                        <i class="bi bi-check-circle-fill me-1"></i> Tous les scans enregistrés ont déjà été confirmés ou annulés.
+                    </div>
+                    <p class="mb-0">Êtes-vous sûr de vouloir clôturer définitivement cet appel ? Les étudiants inscrits non présents seront enregistrés absents.</p>
+                @endif
+            </div>
+            <div class="modal-footer flex-column flex-sm-row gap-2">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Annuler</button>
+                @if($pendingCount > 0)
+                    <form action="{{ route('teacher.sessions.close', $activeSession) }}" method="POST" class="d-inline">
+                        @csrf
+                        @method('PATCH')
+                        <input type="hidden" name="bulk_confirm_first" value="1">
+                        <button type="submit" class="btn btn-success btn-sm w-100">
+                            <i class="bi bi-check-all me-1"></i> Tout confirmer & clôturer
+                        </button>
+                    </form>
+                @endif
+                <form action="{{ route('teacher.sessions.close', $activeSession) }}" method="POST" class="d-inline">
+                    @csrf
+                    @method('PATCH')
+                    <button type="submit" class="btn btn-danger btn-sm w-100">
+                        <i class="bi bi-stop-circle me-1"></i> Clôturer {{ $pendingCount > 0 ? "en l'état" : "l'appel" }}
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+@endif
+
 <!-- Modal Justification d'Absence (RM-19) -->
 <div class="modal fade" id="justifModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
@@ -355,23 +404,25 @@
                 <div class="modal-body">
                     <p class="small text-muted mb-3">
                         Étudiant : <strong id="justif-student-name" class="text-dark"></strong><br>
-                        L'absence justifiée reste une absence, mais une note facultative sur 10 sera intégrée à la moyenne.
+                        L'absence sera marquée comme justifiée et la cote saisie (sur 10) sera intégrée à sa moyenne.
                     </p>
 
                     <div class="mb-3">
-                        <label class="form-label small fw-bold">Motif obligatoire de la justification :</label>
-                        <textarea id="justif-reason" class="form-control" rows="3" placeholder="Ex: Maladie attestée, mission académique, urgence familiale justifiée..." required></textarea>
+                        <label for="justif-score" class="form-label small fw-bold">Cote obtenue pour cette justification (/10) : <span class="text-danger">*</span></label>
+                        <input id="justif-score" type="number" class="form-control" min="0" max="10" step="0.5" placeholder="Ex: 8.5 ou 10" required>
                     </div>
+
                     <div class="mb-3">
-                        <label for="justif-score" class="form-label small fw-bold">Note facultative /10 :</label>
-                        <input id="justif-score" type="number" class="form-control" min="0" max="10" step="0.1">
+                        <label class="form-label small fw-bold">Motif de la justification : <span class="text-danger">*</span></label>
+                        <textarea id="justif-reason" class="form-control" rows="3" placeholder="Ex: Maladie attestée, mission académique, urgence familiale..." required></textarea>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Annuler</button>
-                    <button type="submit" class="btn btn-info btn-sm">
-                        <i class="bi bi-check2 me-1"></i> Enregistrer la justification
-                    </button>
+                        <span id="justif-modal-error" class="text-danger small d-none me-auto"></span>
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Annuler</button>
+                        <button type="submit" id="save-justif-btn" class="btn btn-info btn-sm">
+                            <i class="bi bi-check2 me-1"></i> Enregistrer la justification
+                        </button>
                 </div>
             </form>
         </div>
@@ -480,7 +531,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // 4. Polling toutes les 10 secondes (Section 6.6)
+    // 4. Polling temps réel toutes les 6 secondes avec mise à jour DOM sans rechargement de page
     setInterval(function () {
         if (isPollingPaused) return;
 
@@ -493,12 +544,74 @@ document.addEventListener('DOMContentLoaded', function () {
                 lastPollingTimestamp = data.server_time;
             }
             if (data.attendances && data.attendances.length > 0) {
-                // Rechargement fluide si nouveaux scans arrivés
-                window.location.reload();
+                const emptyRow = document.getElementById('no-attendance-row');
+                if (emptyRow) {
+                    emptyRow.remove();
+                }
+
+                data.attendances.forEach(att => {
+                    let existingRow = document.querySelector(`.attendance-row[data-id="${att.id}"]`);
+                    if (existingRow) {
+                        // Mise à jour de l'état de la ligne existante si changé
+                        existingRow.setAttribute('data-status', att.status);
+                        const labelDiv = existingRow.querySelector('.status-label');
+                        const checkbox = existingRow.querySelector('.attendance-checkbox');
+                        if (labelDiv) {
+                            if (att.status === 'confirmed') {
+                                labelDiv.innerHTML = '<span class="badge bg-success">Confirmé</span>';
+                                if (checkbox) checkbox.checked = true;
+                            } else if (att.status === 'pending') {
+                                labelDiv.innerHTML = '<span class="badge bg-warning text-dark">En attente</span>';
+                                if (checkbox) checkbox.checked = false;
+                            } else {
+                                labelDiv.innerHTML = '<span class="badge bg-danger">Annulé</span>';
+                                if (checkbox) checkbox.checked = false;
+                            }
+                        }
+                    } else {
+                        // Création et insertion fluide de la nouvelle ligne tout en haut du tableau
+                        const tr = document.createElement('tr');
+                        tr.className = 'attendance-row table-success';
+                        tr.setAttribute('data-id', att.id);
+                        tr.setAttribute('data-status', att.status);
+
+                        const isNewBadge = att.is_new ? '<span class="badge bg-info text-dark ms-1">Nouveau</span>' : '';
+                        const roleBadge = att.role_badge ? `<span class="badge bg-secondary ms-1">${att.role_badge}</span>` : '';
+                        const sourceBadge = att.source === 'qr' 
+                            ? '<span class="badge bg-info text-dark"><i class="bi bi-qr-code"></i> Scan QR</span>'
+                            : (att.source === 'cp_gate' ? '<span class="badge bg-primary"><i class="bi bi-geo-alt"></i> Arrivée CP/CPA</span>' : '<span class="badge bg-dark"><i class="bi bi-mortarboard"></i> Titulaire</span>');
+
+                        tr.innerHTML = `
+                            <td class="fw-bold">${att.last_name} ${isNewBadge} ${roleBadge}</td>
+                            <td>${att.middle_name || '-'}</td>
+                            <td>${att.first_name}</td>
+                            <td><span class="badge bg-light text-dark border fs-6 score-badge">${att.score}/10</span></td>
+                            <td class="small text-muted">${att.arrived_at_full || att.arrived_at}</td>
+                            <td>${sourceBadge}</td>
+                            <td class="text-center">
+                                <div class="form-check form-switch d-inline-block">
+                                    <input class="form-check-input attendance-checkbox" type="checkbox" role="switch"
+                                           data-id="${att.id}" ${att.status === 'confirmed' ? 'checked' : ''}
+                                           style="cursor: pointer; width: 2.5em; height: 1.3em;">
+                                </div>
+                                <div class="status-label mt-1">
+                                    ${att.status === 'confirmed' ? '<span class="badge bg-success">Confirmé</span>' : '<span class="badge bg-warning text-dark">En attente</span>'}
+                                </div>
+                            </td>
+                        `;
+
+                        tableBody.prepend(tr);
+
+                        // Effet de surbrillance doux pour les nouvelles présences
+                        setTimeout(() => {
+                            tr.classList.remove('table-success');
+                        }, 2500);
+                    }
+                });
             }
         })
         .catch(() => {});
-    }, 10000);
+    }, 6000);
 
     // 5. Recherche anti-doublon à l'ajout manuel (RM-17)
     const searchInput = document.getElementById('student-search-input');
@@ -552,10 +665,14 @@ document.addEventListener('DOMContentLoaded', function () {
             errDiv.classList.add('d-none');
             saveBtn.disabled = true;
 
+            const scoreVal = document.getElementById('tm_score').value;
+            const arrivedAtVal = document.getElementById('tm_arrived_at').value;
             const payload = {
                 last_name: document.getElementById('tm_last_name').value,
                 middle_name: document.getElementById('tm_middle_name').value,
                 first_name: document.getElementById('tm_first_name').value,
+                score: scoreVal !== '' ? parseFloat(scoreVal) : null,
+                arrived_at: arrivedAtVal !== '' ? arrivedAtVal : null,
                 note: document.getElementById('tm_note').value,
             };
 
@@ -587,15 +704,23 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     // 7. Modal Justification d'absence (RM-19)
-    document.querySelectorAll('.open-justif-modal').forEach(btn => {
-        btn.addEventListener('click', function () {
-            document.getElementById('justif-session-id').value = this.getAttribute('data-session');
-            document.getElementById('justif-student-id').value = this.getAttribute('data-student');
-            document.getElementById('justif-student-name').textContent = this.getAttribute('data-name');
-            document.getElementById('justif-reason').value = '';
-            document.getElementById('justif-score').value = '';
-            new bootstrap.Modal(document.getElementById('justifModal')).show();
-        });
+    document.addEventListener('click', function (e) {
+        const btn = e.target.closest('.open-justif-modal');
+        if (!btn) return;
+
+        document.getElementById('justif-session-id').value = btn.getAttribute('data-session');
+        document.getElementById('justif-student-id').value = btn.getAttribute('data-student');
+        document.getElementById('justif-student-name').textContent = btn.getAttribute('data-name');
+        document.getElementById('justif-reason').value = '';
+        document.getElementById('justif-score').value = '10';
+        const errSpan = document.getElementById('justif-modal-error');
+        if (errSpan) errSpan.classList.add('d-none');
+        
+        const modalEl = document.getElementById('justifModal');
+        if (modalEl && window.bootstrap && window.bootstrap.Modal) {
+            const modalInstance = window.bootstrap.Modal.getOrCreateInstance(modalEl);
+            modalInstance.show();
+        }
     });
 
     const justifForm = document.getElementById('justif-form');
@@ -606,6 +731,11 @@ document.addEventListener('DOMContentLoaded', function () {
             const studentId = document.getElementById('justif-student-id').value;
             const reason = document.getElementById('justif-reason').value;
             const score = document.getElementById('justif-score').value;
+            const saveBtn = document.getElementById('save-justif-btn');
+            const errSpan = document.getElementById('justif-modal-error');
+
+            if (saveBtn) saveBtn.disabled = true;
+            if (errSpan) errSpan.classList.add('d-none');
 
             fetch(`/api/teacher/sessions/${sessionId}/students/${studentId}/justification`, {
                 method: 'PUT',
@@ -614,12 +744,27 @@ document.addEventListener('DOMContentLoaded', function () {
                     'X-CSRF-TOKEN': csrfToken,
                     'Accept': 'application/json'
                 },
-                body: JSON.stringify({ reason: reason, score: score === '' ? null : score })
+                body: JSON.stringify({ reason: reason, score: score === '' ? null : parseFloat(score) })
             })
-            .then(res => res.json())
-            .then(data => {
-                if (data.success) {
+            .then(res => res.json().then(data => ({ ok: res.ok, data })))
+            .then(({ ok, data }) => {
+                if (saveBtn) saveBtn.disabled = false;
+                if (ok && data.success) {
                     window.location.reload();
+                } else {
+                    if (errSpan) {
+                        errSpan.textContent = data.message || 'Erreur lors de la justification.';
+                        errSpan.classList.remove('d-none');
+                    } else {
+                        alert(data.message || 'Erreur lors de la justification.');
+                    }
+                }
+            })
+            .catch(() => {
+                if (saveBtn) saveBtn.disabled = false;
+                if (errSpan) {
+                    errSpan.textContent = 'Erreur réseau.';
+                    errSpan.classList.remove('d-none');
                 }
             });
         });

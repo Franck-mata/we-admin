@@ -25,15 +25,17 @@ class DashboardController extends Controller
     {
         $user = $request->user();
         $student = Student::where('user_id', $user->id)->first();
-        $activeSession = $this->sessionStateService->getActiveOpenSession();
+        $auditoireId = $user->auditoire_id ?? $student?->auditoire_id;
+        $activeSession = $this->sessionStateService->getActiveOpenSession(null, null, null, $auditoireId);
 
-        // Vérifie si l'étudiant a déjà scanné dans la séance active
-        $hasScannedActiveSession = false;
+        // Vérifie si l'étudiant a déjà scanné ou a une présence dans la séance active
+        $activeAttendance = null;
         if ($activeSession && $student) {
-            $hasScannedActiveSession = Attendance::where('class_session_id', $activeSession->id)
+            $activeAttendance = Attendance::where('class_session_id', $activeSession->id)
                 ->where('student_id', $student->id)
-                ->exists();
+                ->first();
         }
+        $hasScannedActiveSession = ($activeAttendance !== null);
 
         $stats = $student ? $this->statsService->getStudentStats($student) : [
             'counted_sessions' => 0,
@@ -47,20 +49,64 @@ class DashboardController extends Controller
             'history' => [],
         ];
 
+        // Récentes séances avec statuts en temps réel pour l'étudiant
+        $recentSessions = collect();
+        $recentActivitySessions = collect();
+        if ($student) {
+            $recentSessionsQuery = ClassSession::query()
+                ->with([
+                    'course',
+                    'attendances' => fn ($q) => $q->where('student_id', $student->id),
+                    'absenceJustifications' => fn ($q) => $q->where('student_id', $student->id),
+                ])
+                ->where('status', '!=', 'cancelled')
+                ->where('session_type', 'main');
+
+            if ($auditoireId) {
+                $recentSessionsQuery->where('auditoire_id', $auditoireId);
+            }
+
+            $recentSessions = $recentSessionsQuery->orderByDesc('starts_at')
+                ->take(6)
+                ->get();
+
+            $recentActivitySessionsQuery = ClassSession::query()
+                ->with([
+                    'course',
+                    'attendances' => fn ($q) => $q->where('student_id', $student->id),
+                ])
+                ->where('status', '!=', 'cancelled')
+                ->where('session_type', 'activity');
+
+            if ($auditoireId) {
+                $recentActivitySessionsQuery->where('auditoire_id', $auditoireId);
+            }
+
+            $recentActivitySessions = $recentActivitySessionsQuery->orderByDesc('starts_at')
+                ->take(6)
+                ->get();
+        }
+
         return view('student.dashboard', [
             'student' => $student,
             'activeSession' => $activeSession,
+            'activeAttendance' => $activeAttendance,
             'hasScannedActiveSession' => $hasScannedActiveSession,
             'stats' => $stats,
+            'recentSessions' => $recentSessions,
+            'recentActivitySessions' => $recentActivitySessions,
         ]);
     }
 
     /**
      * Écran de scan de la caméra (Section 11.2).
      */
-    public function scan(): View
+    public function scan(Request $request): View
     {
-        $activeSession = $this->sessionStateService->getActiveOpenSession();
+        $user = $request->user();
+        $student = Student::where('user_id', $user->id)->first();
+        $auditoireId = $user->auditoire_id ?? $student?->auditoire_id;
+        $activeSession = $this->sessionStateService->getActiveOpenSession(null, null, null, $auditoireId);
 
         return view('student.scan', [
             'activeSession' => $activeSession,
@@ -74,22 +120,36 @@ class DashboardController extends Controller
     {
         $user = $request->user();
         $student = Student::where('user_id', $user->id)->first();
+        $auditoireId = $user->auditoire_id ?? $student?->auditoire_id;
 
         $sessions = collect();
         if ($student) {
-            $sessions = ClassSession::query()
+            $sessionsQuery = ClassSession::query()
                 ->with([
                     'course',
                     'attendances' => fn ($query) => $query->where('student_id', $student->id),
                     'absenceJustifications' => fn ($query) => $query->where('student_id', $student->id),
                 ])
-                ->where('status', '!=', 'cancelled')
-                ->where(function ($query): void {
-                    $query->whereNotNull('closed_at')
-                        ->orWhere('ends_at', '<=', now());
+                ->where('status', '!=', 'cancelled');
+
+            if ($auditoireId) {
+                $sessionsQuery->where('auditoire_id', $auditoireId);
+            }
+
+            $sessions = $sessionsQuery->where(function ($query): void {
+                $query->whereNotNull('closed_at')
+                    ->orWhere('ends_at', '<=', now());
+            })
+                ->where(function ($query) use ($student): void {
+                    // La séance est visible si l'étudiant y a une présence enregistrée, une justification,
+                    // ou si elle s'est déroulée après son inscription
+                    $query->whereHas('attendances', fn ($q) => $q->where('student_id', $student->id))
+                        ->orWhereHas('absenceJustifications', fn ($q) => $q->where('student_id', $student->id));
+
+                    if ($student->enrolled_at) {
+                        $query->orWhere('starts_at', '>=', $student->enrolled_at->copy()->subHours(4));
+                    }
                 })
-                ->when($student->enrolled_at, fn ($query, $enrolledAt) => $query
-                    ->where('starts_at', '>=', $enrolledAt->copy()->subHours(4)))
                 ->orderByDesc('starts_at')
                 ->paginate(15);
         }

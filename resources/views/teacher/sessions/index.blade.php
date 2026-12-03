@@ -3,43 +3,6 @@
 @section('title', 'Gestion des séances - WeAdmin')
 @section('page-title', 'Séances de cours')
 
-@section('sidebar-menu')
-    <li class="nav-item">
-        <a href="{{ route('teacher.dashboard') }}" class="nav-link">
-            <i class="bi bi-speedometer2"></i> Tableau de bord
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('teacher.today') }}" class="nav-link">
-            <i class="bi bi-calendar-check"></i> Appel d'aujourd'hui
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('teacher.sessions.index') }}" class="nav-link active">
-            <i class="bi bi-clock-history"></i> Séances
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('teacher.students.index') }}" class="nav-link">
-            <i class="bi bi-mortarboard-fill"></i> Liste des étudiants
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('teacher.cp-accounts.index') }}" class="nav-link">
-            <i class="bi bi-people-fill"></i> Comptes CP / CPA
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('teacher.settings.edit') }}" class="nav-link">
-            <i class="bi bi-gear-fill"></i> Réglages du cours
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('teacher.exports.index') }}" class="nav-link">
-            <i class="bi bi-file-earmark-spreadsheet-fill"></i> Exports
-        </a>
-    </li>
-@endsection
 
 @section('content')
 <div class="row mb-4">
@@ -82,10 +45,24 @@
                 <p class="small text-muted mb-3">
                     Ouvre immédiatement la prise des présences. L'heure d'ouverture est fixée à l'instant présent.
                 </p>
-                <form action="{{ route('teacher.sessions.store') }}" method="POST">
+                <form id="open-now-session-form" action="{{ route('teacher.sessions.store') }}" method="POST">
                     @csrf
                     <input type="hidden" name="action" value="open_now">
                     <input type="hidden" name="course_id" value="{{ $course->id }}">
+                    <input type="hidden" name="lat" id="teacher_open_lat">
+                    <input type="hidden" name="lng" id="teacher_open_lng">
+                    <input type="hidden" name="radius_m" id="teacher_open_radius_m" value="100">
+
+                    @if(isset($auditoires) && $auditoires->isNotEmpty())
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Auditoire concerné :</label>
+                        <select name="auditoire_id" class="form-select">
+                            @foreach($auditoires as $aud)
+                                <option value="{{ $aud->id }}" @selected($course->auditoire_id === $aud->id)>{{ $aud->code }} — {{ $aud->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    @endif
                     
                     <div class="mb-3">
                         <label class="form-label small fw-bold">Début officiel du cours (référence du barème) :</label>
@@ -99,7 +76,21 @@
                                value="{{ now()->addHours(4)->format('Y-m-d\TH:i') }}" required>
                     </div>
 
-                    <button type="submit" class="btn btn-success w-100" @disabled($activeSession !== null)>
+                    <!-- Bloc de capture GPS enseignant -->
+                    <div class="p-3 bg-light rounded border mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="small fw-bold text-dark"><i class="bi bi-geo-alt-fill text-danger me-1"></i> Position GPS de la salle</span>
+                            <span id="teacher-gps-badge" class="badge bg-secondary">Non capturée</span>
+                        </div>
+                        <p class="small text-muted mb-2" id="teacher-gps-desc">
+                            Capturez votre position dans la salle pour que seuls les étudiants présents aux environs puissent scanner.
+                        </p>
+                        <button type="button" id="btn-capture-teacher-gps" class="btn btn-outline-primary btn-sm w-100">
+                            <i class="bi bi-crosshair me-1"></i> Capturer ma position actuelle
+                        </button>
+                    </div>
+
+                    <button type="submit" id="btn-submit-open-now" class="btn btn-success w-100" @disabled($activeSession !== null)>
                         <i class="bi bi-play-circle-fill me-1"></i> Ouvrir immédiatement
                     </button>
                     @if($activeSession)
@@ -126,6 +117,17 @@
                     @csrf
                     <input type="hidden" name="action" value="schedule">
                     <input type="hidden" name="course_id" value="{{ $course->id }}">
+
+                    @if(isset($auditoires) && $auditoires->isNotEmpty())
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Auditoire concerné :</label>
+                        <select name="auditoire_id" class="form-select">
+                            @foreach($auditoires as $aud)
+                                <option value="{{ $aud->id }}" @selected($course->auditoire_id === $aud->id)>{{ $aud->code }} — {{ $aud->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    @endif
 
                     <div class="row g-2 mb-3">
                         <div class="col-md-6">
@@ -168,6 +170,7 @@
                 <thead class="table-light">
                     <tr>
                         <th>Date</th>
+                        <th>Auditoire</th>
                         <th>Ouverture scans</th>
                         <th>Début cours</th>
                         <th>Fin prévue</th>
@@ -180,6 +183,7 @@
                         @php $status = $session->effective_status; @endphp
                         <tr>
                             <td class="fw-bold">{{ $session->starts_at->translatedFormat('d F Y') }}</td>
+                            <td><span class="badge bg-info text-dark">{{ $session->auditoire?->code ?? 'AP2A' }}</span></td>
                             <td>{{ $session->opens_at->format('H:i') }}</td>
                             <td>{{ $session->starts_at->format('H:i') }}</td>
                             <td>{{ $session->ends_at->format('H:i') }}</td>
@@ -198,6 +202,9 @@
                             </td>
                             <td class="text-end">
                                 <div class="btn-group btn-group-sm">
+                                    <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editSessionModal{{ $session->id }}" title="Modifier les horaires / auditoire">
+                                        <i class="bi bi-pencil"></i>
+                                    </button>
                                     @if(in_array($status, ['open', 'awaiting_close'], true))
                                         <a href="{{ route('teacher.today') }}" class="btn btn-outline-success">
                                             <i class="bi bi-broadcast"></i> {{ $status === 'open' ? 'Appel en direct' : 'Terminer l’appel' }}
@@ -239,6 +246,50 @@
                                         </form>
                                     @endif
                                 </div>
+
+                                <!-- Modal Modifier Séance -->
+                                <div class="modal fade text-start" id="editSessionModal{{ $session->id }}" tabindex="-1" aria-hidden="true">
+                                    <div class="modal-dialog">
+                                        <form method="POST" action="{{ route('teacher.sessions.update', $session) }}">
+                                            @csrf
+                                            @method('PATCH')
+                                            <div class="modal-content">
+                                                <div class="modal-header">
+                                                    <h5 class="modal-title fw-bold">Modifier la séance</h5>
+                                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                                                </div>
+                                                <div class="modal-body">
+                                                    @if(isset($auditoires) && $auditoires->isNotEmpty())
+                                                        <div class="mb-3">
+                                                            <label class="form-label small fw-bold">Auditoire</label>
+                                                            <select name="auditoire_id" class="form-select">
+                                                                @foreach($auditoires as $aud)
+                                                                    <option value="{{ $aud->id }}" @selected($session->auditoire_id === $aud->id)>{{ $aud->code }} — {{ $aud->name }}</option>
+                                                                @endforeach
+                                                            </select>
+                                                        </div>
+                                                    @endif
+                                                    <div class="mb-3">
+                                                        <label class="form-label small fw-bold">Ouverture des scans</label>
+                                                        <input type="datetime-local" name="opens_at" class="form-control" value="{{ $session->opens_at->format('Y-m-d\TH:i') }}">
+                                                    </div>
+                                                    <div class="mb-3">
+                                                        <label class="form-label small fw-bold">Début du cours</label>
+                                                        <input type="datetime-local" name="starts_at" class="form-control" value="{{ $session->starts_at->format('Y-m-d\TH:i') }}" required>
+                                                    </div>
+                                                    <div class="mb-3">
+                                                        <label class="form-label small fw-bold">Fin de la séance</label>
+                                                        <input type="datetime-local" name="ends_at" class="form-control" value="{{ $session->ends_at->format('Y-m-d\TH:i') }}" required>
+                                                    </div>
+                                                </div>
+                                                <div class="modal-footer">
+                                                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Annuler</button>
+                                                    <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
+                                                </div>
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
                             </td>
                         </tr>
                     @empty
@@ -259,3 +310,73 @@
     @endif
 </div>
 @endsection
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const btnCapture = document.getElementById('btn-capture-teacher-gps');
+    const badge = document.getElementById('teacher-gps-badge');
+    const desc = document.getElementById('teacher-gps-desc');
+    const latInput = document.getElementById('teacher_open_lat');
+    const lngInput = document.getElementById('teacher_open_lng');
+    const form = document.getElementById('open-now-session-form');
+
+    async function captureTeacherGps() {
+        if (!navigator.geolocation) {
+            alert('La géolocalisation n\'est pas supportée par votre navigateur.');
+            return false;
+        }
+
+        badge.className = 'badge bg-warning text-dark';
+        badge.textContent = 'Capture en cours...';
+        btnCapture.disabled = true;
+
+        try {
+            const pos = await window.WeAdminLocation.getPrecisePosition(200, 7000);
+            if (pos && pos.coords) {
+                latInput.value = pos.coords.latitude;
+                lngInput.value = pos.coords.longitude;
+                badge.className = 'badge bg-success';
+                badge.textContent = 'Position capturée';
+                desc.innerHTML = `<span class="text-success fw-bold"><i class="bi bi-check-circle me-1"></i> Coordonnées fixées :</span> Lat ${pos.coords.latitude.toFixed(5)}, Lng ${pos.coords.longitude.toFixed(5)} (Précision : ±${Math.round(pos.coords.accuracy)}m)`;
+                btnCapture.disabled = false;
+                btnCapture.innerHTML = '<i class="bi bi-arrow-repeat me-1"></i> Actualiser ma position';
+                return true;
+            } else {
+                throw new Error('Délai dépassé ou signal GPS trop faible.');
+            }
+        } catch (e) {
+            badge.className = 'badge bg-danger';
+            badge.textContent = 'Échec capture';
+            btnCapture.disabled = false;
+            const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+            let guide = isIOS 
+                ? 'Sur iPhone : Réglages > Safari > Emplacement > Autoriser + Activer Position exacte.' 
+                : 'Sur Android : Autorisez la localisation dans les paramètres du site (cadenas URL) et activez la localisation de haute précision.';
+            desc.innerHTML = `<span class="text-danger fw-bold"><i class="bi bi-exclamation-triangle me-1"></i> Localisation refusée ou indisponible.</span><br><small class="text-muted">${guide}</small>`;
+            return false;
+        }
+    }
+
+    if (btnCapture) {
+        btnCapture.addEventListener('click', captureTeacherGps);
+    }
+
+    if (form) {
+        form.addEventListener('submit', async function (e) {
+            // Si pas encore capturé, on tente une capture rapide avant d'ouvrir
+            if (!latInput.value && navigator.geolocation) {
+                e.preventDefault();
+                const captured = await captureTeacherGps();
+                if (!captured) {
+                    if (!confirm('La position GPS n\'a pas pu être capturée avec certitude. Voulez-vous tout de même ouvrir la séance avec les coordonnées par défaut du campus ?')) {
+                        return;
+                    }
+                }
+                form.submit();
+            }
+        });
+    }
+});
+</script>
+@endpush

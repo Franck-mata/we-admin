@@ -1,22 +1,8 @@
-@extends('layouts.app')
+﻿@extends('layouts.app')
 
 @section('title', 'Alertes d’absence - WeAdmin')
 @section('page-title', 'Alertes d’absence')
 
-@section('sidebar-menu')
-    <li class="nav-item">
-        <a href="{{ route('teacher.dashboard') }}" class="nav-link">Tableau de bord</a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('teacher.today') }}" class="nav-link">Appel d’aujourd’hui</a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('teacher.absence-alerts.index') }}" class="nav-link active">Alertes d’absence</a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('teacher.students.index') }}" class="nav-link">Liste des étudiants</a>
-    </li>
-@endsection
 
 @section('content')
     <div class="card shadow-sm border-0">

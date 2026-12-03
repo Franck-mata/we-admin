@@ -21,12 +21,19 @@ class ClassSession extends Model
      */
     protected $fillable = [
         'course_id',
+        'auditoire_id',
+        'owner_id',
+        'owner_role',
+        'session_type',
         'opens_at',
         'starts_at',
         'ends_at',
         'status',
         'closed_at',
         'qr_secret',
+        'lat',
+        'lng',
+        'radius_m',
         'created_by',
     ];
 
@@ -54,6 +61,48 @@ class ClassSession extends Model
         ];
     }
 
+    protected static function booted(): void
+    {
+        static::creating(function (ClassSession $session) {
+            if (empty($session->session_type)) {
+                $session->session_type = 'main';
+            }
+
+            if (empty($session->owner_id)) {
+                $courseTeacherId = null;
+                if ($session->course_id) {
+                    $courseTeacherId = Course::where('id', $session->course_id)->value('teacher_id');
+                }
+
+                if ($session->session_type === 'main' && $courseTeacherId) {
+                    $session->owner_id = $courseTeacherId;
+                } else {
+                    $session->owner_id = $session->created_by ?? $courseTeacherId;
+                }
+            }
+
+            if (empty($session->created_by) && ! empty($session->owner_id)) {
+                $session->created_by = $session->owner_id;
+            }
+
+            if (empty($session->owner_role) && ! empty($session->owner_id)) {
+                $owner = User::find($session->owner_id);
+                $session->owner_role = $owner?->role ?? 'teacher';
+            }
+
+            if (empty($session->auditoire_id)) {
+                $auditoireId = null;
+                if ($session->course_id) {
+                    $auditoireId = Course::where('id', $session->course_id)->value('auditoire_id');
+                }
+                if (! $auditoireId && ! empty($session->owner_id)) {
+                    $auditoireId = User::where('id', $session->owner_id)->value('auditoire_id');
+                }
+                $session->auditoire_id = $auditoireId ?? Auditoire::where('code', 'AP2A')->value('id');
+            }
+        });
+    }
+
     /**
      * Cours associé.
      */
@@ -63,11 +112,48 @@ class ClassSession extends Model
     }
 
     /**
-     * Utilisateur (titulaire) ayant créé la séance.
+     * Auditoire associé à cette séance.
+     */
+    public function auditoire(): BelongsTo
+    {
+        return $this->belongsTo(Auditoire::class, 'auditoire_id');
+    }
+
+    /**
+     * Propriétaire direct de la séance (RM Séparation des rôles).
+     */
+    public function owner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'owner_id');
+    }
+
+    /**
+     * Utilisateur ayant créé la séance.
      */
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * Vérifie si un utilisateur est propriétaire de la séance.
+     */
+    public function isOwnedBy(?User $user): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        // Pour les activités CP/CPA : seul le CP/CPA créateur est propriétaire
+        if ($this->session_type === 'activity') {
+            return (int) ($this->owner_id ?? $this->created_by) === (int) $user->id;
+        }
+
+        // Pour les cours principaux : le titulaire du cours ou le créateur prof
+        $teacherId = $this->course?->teacher_id ?? Course::where('id', $this->course_id)->value('teacher_id');
+
+        return (int) ($this->owner_id ?? $this->created_by) === (int) $user->id
+            || ($teacherId !== null && (int) $teacherId === (int) $user->id);
     }
 
     /**
@@ -100,9 +186,10 @@ class ClassSession extends Model
             return 'closed';
         }
 
-        $now = Carbon::now();
+        $now = Carbon::now(config('app.timezone'));
 
-        if ($now->lt($this->opens_at)) {
+        // Tolérance de 10 minutes avant l'ouverture officielle pour les séances du jour
+        if ($now->lt($this->opens_at->copy()->subMinutes(10))) {
             return 'scheduled';
         }
 

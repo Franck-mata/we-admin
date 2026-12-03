@@ -24,6 +24,7 @@ class RegisterRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'auditoire_id' => ['nullable', 'exists:auditoires,id'],
             'last_name' => ['required', 'string', 'max:100'],
             'middle_name' => ['nullable', 'string', 'max:100'],
             'first_name' => ['required', 'string', 'max:100'],
@@ -40,6 +41,7 @@ class RegisterRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'auditoire_id.exists' => 'L\'auditoire sélectionné n\'existe pas.',
             'last_name.required' => 'Le nom est obligatoire.',
             'first_name.required' => 'Le prénom est obligatoire.',
             'email.required' => 'L\'adresse e-mail est obligatoire.',

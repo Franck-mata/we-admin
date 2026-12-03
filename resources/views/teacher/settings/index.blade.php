@@ -1,45 +1,8 @@
-@extends('layouts.app')
+﻿@extends('layouts.app')
 
 @section('title', 'Réglages du cours - WeAdmin')
 @section('page-title', 'Réglages du cours et barème')
 
-@section('sidebar-menu')
-    <li class="nav-item">
-        <a href="{{ route('teacher.dashboard') }}" class="nav-link">
-            <i class="bi bi-speedometer2"></i> Tableau de bord
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('teacher.today') }}" class="nav-link">
-            <i class="bi bi-calendar-check"></i> Appel d'aujourd'hui
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('teacher.sessions.index') }}" class="nav-link">
-            <i class="bi bi-clock-history"></i> Séances
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('teacher.students.index') }}" class="nav-link">
-            <i class="bi bi-mortarboard-fill"></i> Liste des étudiants
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('teacher.cp-accounts.index') }}" class="nav-link">
-            <i class="bi bi-people-fill"></i> Comptes CP / CPA
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('teacher.settings.edit') }}" class="nav-link active">
-            <i class="bi bi-gear-fill"></i> Réglages du cours
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('teacher.exports.index') }}" class="nav-link">
-            <i class="bi bi-file-earmark-spreadsheet-fill"></i> Exports
-        </a>
-    </li>
-@endsection
 
 @section('content')
 <div class="row g-4">

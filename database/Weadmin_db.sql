@@ -57,7 +57,9 @@ CREATE TABLE `courses` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `title` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
   `code` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `type` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'main',
   `teacher_id` bigint unsigned NOT NULL,
+  `created_by_user_id` bigint unsigned DEFAULT NULL,
   `institution_name` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'ISIPA',
   `academic_year` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '2026-2027',
   `promotion` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
@@ -66,6 +68,8 @@ CREATE TABLE `courses` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `courses_code_unique` (`code`),
   KEY `courses_teacher_id_foreign` (`teacher_id`),
+  KEY `courses_created_by_user_id_foreign` (`created_by_user_id`),
+  CONSTRAINT `courses_created_by_user_id_foreign` FOREIGN KEY (`created_by_user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
   CONSTRAINT `courses_teacher_id_foreign` FOREIGN KEY (`teacher_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -97,12 +101,16 @@ DROP TABLE IF EXISTS `class_sessions`;
 CREATE TABLE `class_sessions` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `course_id` bigint unsigned NOT NULL,
+  `session_type` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'main',
   `opens_at` datetime NOT NULL,
   `starts_at` datetime NOT NULL,
   `ends_at` datetime NOT NULL,
   `status` enum('scheduled','open','closed','cancelled') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'scheduled',
   `closed_at` datetime DEFAULT NULL,
   `qr_secret` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `lat` decimal(10,8) DEFAULT NULL,
+  `lng` decimal(11,8) DEFAULT NULL,
+  `radius_m` decimal(8,2) DEFAULT NULL,
   `created_by` bigint unsigned NOT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,

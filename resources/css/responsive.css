@@ -27,7 +27,8 @@ body.auth-body::-webkit-scrollbar,
 }
 
 .gva-auth-wrapper {
-    width: 100vw;
+    width: 100%;
+    max-width: 100%;
     height: 100vh;
     height: 100dvh;
     position: relative;
@@ -64,6 +65,15 @@ body.auth-body::-webkit-scrollbar,
     overflow-y: auto !important;
     scrollbar-width: none !important;
     -ms-overflow-style: none !important;
+}
+
+@media (max-width: 575.98px) {
+    .gva-auth-left {
+        padding: 1.5rem 1rem 1rem 1rem;
+    }
+    .gva-brand-title {
+        font-size: 1.85rem;
+    }
 }
 
 /* Bloc oblique Gin-Vue-Admin (découpe inclinée sur grand écran) */
@@ -277,7 +287,7 @@ body.auth-body::-webkit-scrollbar,
 }
 
 /* ==========================================================================
-   RESPONSIVE TABLEAU DE BORD (AdminLTE)
+   RESPONSIVE TABLEAU DE BORD (AdminLTE & Bootstrap 5)
    ========================================================================== */
 
 /* Tiroir pour la barre latérale sur écran < 992px (Android, iOS & Tablettes) */
@@ -287,42 +297,74 @@ body.auth-body::-webkit-scrollbar,
         top: 0 !important;
         left: 0 !important;
         bottom: 0 !important;
+        width: 280px !important;
+        max-width: 85vw !important;
         height: 100vh !important;
         height: 100dvh !important;
         max-height: 100dvh !important;
         overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch;
         transform: translateX(-100%);
-        box-shadow: 4px 0 16px rgba(0, 0, 0, 0.25);
-        z-index: 1050 !important;
+        box-shadow: 4px 0 24px rgba(0, 0, 0, 0.3);
+        z-index: 1055 !important;
         border-radius: 0 !important;
-        transition: transform 0.3s ease-in-out !important;
+        transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1) !important;
+        visibility: hidden;
     }
 
-    .sidebar-open .main-sidebar {
+    .sidebar-open .main-sidebar,
+    .main-sidebar.show {
         transform: translateX(0) !important;
+        visibility: visible;
     }
 
     .sidebar-backdrop {
         position: fixed;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        background-color: rgba(0, 0, 0, 0.5);
-        z-index: 1040;
+        inset: 0;
+        background-color: rgba(15, 23, 42, 0.6);
+        z-index: 1050;
         display: none;
-        backdrop-filter: blur(2px);
+        backdrop-filter: blur(3px);
+        -webkit-backdrop-filter: blur(3px);
+        opacity: 0;
+        transition: opacity 0.25s ease-in-out;
     }
 
-    .sidebar-open .sidebar-backdrop {
+    .sidebar-open .sidebar-backdrop,
+    .sidebar-backdrop.show {
         display: block;
+        opacity: 1;
     }
 }
 
-/* Optimisation pour les petits écrans mobiles (< 576px, ex: 360px) */
+/* Optimisation pour les écrans mobiles (< 768px) */
+@media (max-width: 767.98px) {
+    .app-main {
+        padding-bottom: 1.5rem;
+    }
+
+    /* Modales adaptatives sans déborder */
+    .modal-dialog {
+        margin: 0.5rem auto;
+        max-width: calc(100% - 1rem);
+    }
+
+    /* Boutons et zones d'actions tactiles */
+    .btn-group {
+        display: flex;
+        flex-wrap: wrap;
+        width: 100%;
+    }
+
+    .btn-group > .btn {
+        flex: 1 1 auto;
+    }
+}
+
+/* Optimisation pour les petits écrans mobiles (< 576px, ex: 360px - 430px) */
 @media (max-width: 575.98px) {
     .content-header h1 {
-        font-size: 1.25rem;
+        font-size: clamp(1.15rem, 4vw, 1.35rem);
     }
 
     .stat-box {
@@ -363,4 +405,208 @@ body.auth-body::-webkit-scrollbar,
         color: var(--c-text-muted);
         margin-right: 0.5rem;
     }
+
+    /* Cartes statistiques 2 par ligne (col-6) sans aucun débordement */
+    .info-box {
+        min-height: 58px;
+        margin-bottom: 0.5rem;
+        border-radius: 0.5rem;
+    }
+
+    .info-box-icon {
+        width: 44px !important;
+        min-width: 44px !important;
+        font-size: 1.15rem !important;
+    }
+
+    .info-box-content {
+        padding: 4px 6px;
+        min-width: 0;
+    }
+
+    .info-box-text {
+        font-size: clamp(0.62rem, 2.2vw, 0.72rem);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        letter-spacing: 0;
+    }
+
+    .info-box-number {
+        font-size: clamp(1.05rem, 4.5vw, 1.25rem);
+        line-height: 1.1;
+        margin-top: 1px;
+    }
+
+    .info-box-sub {
+        display: none;
+    }
+
+    .small-box .inner {
+        padding: 8px 10px;
+    }
+
+    .small-box .inner h3 {
+        font-size: 1.4rem;
+        margin-bottom: 2px;
+    }
+
+    .small-box .inner p {
+        font-size: 0.75rem;
+        margin-bottom: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .small-box-sub {
+        display: none;
+    }
+
+    .small-box-icon {
+        font-size: 2.2rem;
+        right: 8px;
+        top: 8px;
+        opacity: 0.2;
+    }
 }
+
+/* Plage ultra-compacte (320px - 375px : iPhone SE, petits smartphones) */
+@media (max-width: 375.98px) {
+    .content-header h1 {
+        font-size: 1.1rem;
+    }
+
+    .info-box {
+        min-height: 54px;
+    }
+
+    .info-box-icon {
+        width: 38px !important;
+        min-width: 38px !important;
+        font-size: 1rem !important;
+    }
+
+    .info-box-content {
+        padding: 3px 5px;
+    }
+
+    .info-box-text {
+        font-size: 0.62rem;
+    }
+
+    .info-box-number {
+        font-size: 1rem;
+    }
+
+    .card-header {
+        padding: 0.5rem 0.75rem;
+    }
+
+    .card-body {
+        padding: 0.75rem;
+    }
+
+    .btn {
+        font-size: 0.85rem;
+        padding: 0.35rem 0.6rem;
+    }
+}
+
+/* ==========================================================================
+   RÈGLES D'OR DU RESPONSIVE ET SAFARI IOS / ANDROID (Point 4)
+   ========================================================================== */
+
+/* 1. Éviter le zoom automatique intempestif sur iOS Safari (font-size >= 16px) */
+@media screen and (max-width: 768px) {
+    input[type="text"],
+    input[type="password"],
+    input[type="email"],
+    input[type="number"],
+    input[type="tel"],
+    input[type="date"],
+    input[type="time"],
+    select,
+    textarea,
+    .form-control,
+    .form-select {
+        font-size: 16px !important;
+        min-height: 44px;
+    }
+}
+
+/* 2. Cibles tactiles d'au moins 44px sur mobile pour les boutons principaux */
+@media (max-width: 576px) {
+    .btn:not(.btn-sm),
+    .nav-link,
+    .navbar-toggler,
+    #sidebarToggle {
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    /* Empêcher tout débordement de texte ou de titres */
+    h1, h2, h3, h4, h5, h6,
+    .h1, .h2, .h3, .h4, .h5, .h6 {
+        overflow-wrap: break-word;
+        word-break: normal;
+        hyphens: auto;
+    }
+
+    .table-responsive {
+        width: 100%;
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        margin-bottom: 0;
+    }
+
+    /* Barres d'actions souples */
+    .d-flex.flex-wrap {
+        gap: 0.5rem !important;
+    }
+
+    /* Modales plein écran ou centrées sur mobile */
+    .modal-dialog {
+        margin: 0.5rem;
+        width: calc(100% - 1rem);
+        max-width: none;
+    }
+}
+
+/* 3. Prise en compte des Safe Areas (iPhone encoche & barre d'accueil) */
+body {
+    padding-top: env(safe-area-inset-top, 0);
+    padding-bottom: env(safe-area-inset-bottom, 0);
+    padding-left: env(safe-area-inset-left, 0);
+    padding-right: env(safe-area-inset-right, 0);
+}
+
+.app-navbar {
+    padding-top: calc(0.5rem + env(safe-area-inset-top, 0));
+}
+
+.app-footer {
+    padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0));
+}
+
+/* 4. Interdiction stricte des débordements horizontaux de 320px à 1920px */
+html, body {
+    max-width: 100%;
+    overflow-x: hidden;
+}
+
+.app-wrapper,
+.app-body-wrapper,
+.app-main {
+    min-width: 0;
+    max-width: 100%;
+}
+
+img, video, canvas, svg {
+    max-width: 100%;
+    height: auto;
+}
+

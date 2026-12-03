@@ -1,27 +1,32 @@
-@extends('layouts.app')
+﻿@extends('layouts.app')
 
 @section('title', 'Historique de présence - WeAdmin')
 @section('page-title', 'Mon historique de présence')
 
-@section('sidebar-menu')
-    <li class="nav-item">
-        <a href="{{ route('student.dashboard') }}" class="nav-link">
-            <i class="bi bi-speedometer2"></i> Mon tableau de bord
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('student.scan') }}" class="nav-link">
-            <i class="bi bi-qr-code-scan"></i> Scanner le QR Code
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('student.history') }}" class="nav-link active">
-            <i class="bi bi-clock-history"></i> Historique de présence
-        </a>
-    </li>
-@endsection
 
 @section('content')
+@php
+    $teamsAccount = \App\Models\TeamsAccount::where('user_id', Auth::id())->first();
+@endphp
+
+@if($teamsAccount)
+    <div class="card shadow-sm border-0 mb-4 bg-light">
+        <div class="card-body p-3 d-flex flex-wrap justify-content-between align-items-center">
+            <div class="d-flex align-items-center">
+                <i class="bi bi-microsoft text-primary fs-3 me-3"></i>
+                <div>
+                    <strong class="d-block text-dark">Mes identifiants Microsoft Teams</strong>
+                    <span class="small text-muted font-monospace">{{ $teamsAccount->teams_email }}</span>
+                </div>
+            </div>
+            <div class="mt-2 mt-sm-0">
+                <span class="badge bg-secondary p-2 me-2">Mot de passe : <span class="font-monospace text-warning">{{ $teamsAccount->initial_password }}</span></span>
+                <span class="badge bg-success">Actif</span>
+            </div>
+        </div>
+    </div>
+@endif
+
 <div class="card shadow-sm border-0">
     <div class="card-header bg-white py-3">
         <h6 class="mb-0 fw-bold">Mes absences et présences</h6>
@@ -50,16 +55,16 @@
                             <td>
                                 @if($session->closed_at === null)
                                     @if($attendance?->status === 'confirmed')
-                                        <span class="badge bg-info text-dark">Présence en attente de clôture</span>
+                                        <span class="badge bg-success">Présent confirmé · {{ $attendance->score }}/10</span>
                                     @elseif($attendance?->status === 'pending')
-                                        <span class="badge bg-warning text-dark">Présence en attente</span>
+                                        <span class="badge bg-warning text-dark">Scan en attente de validation</span>
                                     @else
-                                        <span class="text-muted">Appel en attente de clôture</span>
+                                        <span class="text-muted">Appel en cours</span>
                                     @endif
                                 @elseif($attendance?->status === 'confirmed')
                                     <span class="badge bg-success">Présent · {{ $attendance->score }}/10</span>
                                 @elseif($attendance?->status === 'pending')
-                                    <span class="badge bg-warning text-dark">Présence en attente</span>
+                                    <span class="badge bg-warning text-dark">Présence non validée</span>
                                 @elseif($attendance?->status === 'cancelled')
                                     <span class="badge bg-secondary">Scan annulé</span>
                                 @else

@@ -1,30 +1,8 @@
-@extends('layouts.app')
+﻿@extends('layouts.app')
 
 @section('title', 'Scans d\'aujourd\'hui - CP - WeAdmin')
 @section('page-title', 'Scans de la séance en direct')
 
-@section('sidebar-menu')
-    <li class="nav-item">
-        <a href="{{ route('cp.dashboard') }}" class="nav-link">
-            <i class="bi bi-speedometer2"></i> Tableau de bord
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('cp.qr') }}" class="nav-link">
-            <i class="bi bi-qr-code"></i> Projection QR Code
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('cp.today') }}" class="nav-link active">
-            <i class="bi bi-list-check"></i> Scans d'aujourd'hui
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('cp.archive') }}" class="nav-link">
-            <i class="bi bi-archive"></i> Historique des séances
-        </a>
-    </li>
-@endsection
 
 @section('content')
 <div class="row mb-4">
@@ -136,9 +114,19 @@
                         <label class="form-label small fw-bold">Postnom :</label>
                         <input type="text" name="middle_name" id="manual_middle_name" class="form-control">
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-bold">Prénom :</label>
-                        <input type="text" name="first_name" id="manual_first_name" class="form-control" required>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-5">
+                            <label class="form-label small fw-bold">Prénom :</label>
+                            <input type="text" name="first_name" id="manual_first_name" class="form-control" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Heure d'arrivée :</label>
+                            <input type="time" name="arrived_at" id="manual_arrived_at" class="form-control" value="{{ now(config('app.timezone'))->format('H:i') }}">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold">Cote /10 :</label>
+                            <input type="number" name="score" id="manual_score" class="form-control" min="0" max="10" step="0.5" placeholder="Auto">
+                        </div>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -171,10 +159,14 @@ document.addEventListener('DOMContentLoaded', function () {
         succDiv.classList.add('d-none');
         saveBtn.disabled = true;
 
+        const scoreVal = document.getElementById('manual_score').value;
+        const arrivedAtVal = document.getElementById('manual_arrived_at').value;
         const payload = {
             last_name: document.getElementById('manual_last_name').value,
             middle_name: document.getElementById('manual_middle_name').value,
             first_name: document.getElementById('manual_first_name').value,
+            score: scoreVal !== '' ? parseFloat(scoreVal) : null,
+            arrived_at: arrivedAtVal !== '' ? arrivedAtVal : null,
         };
 
         fetch('{{ route("api.cp.attendances.manual") }}', {

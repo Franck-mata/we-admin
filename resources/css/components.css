@@ -122,3 +122,30 @@
     }
 }
 
+/* Pagination - Contrainte stricte des icônes SVG pour éviter l'agrandissement géant sur mobile */
+.pagination svg,
+nav[aria-label="Pagination Navigation"] svg,
+nav[role="navigation"] svg,
+.pagination .page-link svg,
+.page-item svg {
+    width: 1rem !important;
+    height: 1rem !important;
+    max-width: 16px !important;
+    max-height: 16px !important;
+    display: inline-block !important;
+    vertical-align: middle !important;
+}
+
+.pagination {
+    margin-bottom: 0;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+@media (min-width: 768px) {
+    .pagination {
+        justify-content: flex-end;
+    }
+}
+
+

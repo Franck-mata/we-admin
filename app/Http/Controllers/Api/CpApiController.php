@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Attendance;
+use App\Models\ClassSession;
+use App\Models\CourseSetting;
 use App\Models\Student;
 use App\Services\AttendanceService;
 use App\Services\GeoService;
@@ -29,12 +31,28 @@ class CpApiController extends Controller
     public function getQrToken(Request $request): JsonResponse
     {
         $request->validate([
+            'session_id' => ['nullable', 'exists:class_sessions,id'],
             'lat' => ['nullable', 'numeric'],
             'lng' => ['nullable', 'numeric'],
             'accuracy' => ['nullable', 'numeric'],
         ]);
 
-        $session = $this->sessionStateService->getActiveOpenSession();
+        $user = $request->user();
+        $session = null;
+        if ($request->filled('session_id')) {
+            $session = ClassSession::find($request->input('session_id'));
+            if ($session && $user->auditoire_id && $session->auditoire_id && (int) $session->auditoire_id !== (int) $user->auditoire_id) {
+                return response()->json([
+                    'success' => false,
+                    'code' => 'AUDITOIRE_MISMATCH',
+                    'message' => 'Cette séance appartient à un autre auditoire.',
+                ], 403);
+            }
+        }
+        if (! $session) {
+            $session = $this->sessionStateService->getActiveOpenSession(null, null, 'main', $user->auditoire_id);
+        }
+
         if (! $session) {
             return response()->json([
                 'success' => false,
@@ -48,38 +66,80 @@ class CpApiController extends Controller
         $lng = $request->filled('lng') ? (float) $request->input('lng') : null;
         $accuracy = $request->filled('accuracy') ? (float) $request->input('accuracy') : null;
 
-        // Contrôle GPS (RM-05)
-        $geoCheck = $this->geoService->check($lat, $lng, $accuracy, $session->course->settings);
+        // Paramètres de cours avec repli par défaut pour éviter toute exception
+        $defaultSettings = CourseSetting::first() ?? new CourseSetting([
+            'geo_lat' => -4.3267,
+            'geo_lng' => 15.3022,
+            'geo_radius_m' => 150,
+            'geo_max_accuracy_m' => 100,
+            'qr_ttl_seconds' => 15,
+            'qr_grace_slots' => 1,
+        ]);
+        $baseSettings = $session->course->settings ?? $defaultSettings;
 
-        // Journalisation obligatoire dans geo_checks
-        $this->geoService->recordCheck(
-            user: $user,
-            session: $session,
-            lat: $lat,
-            lng: $lng,
-            accuracy: $accuracy,
-            distance: $geoCheck['distance_m'],
-            allowed: $geoCheck['allowed'],
-            reason: $geoCheck['code']
-        );
-
-        if (! $geoCheck['allowed']) {
-            return response()->json([
-                'success' => false,
-                'code' => $geoCheck['code'],
-                'message' => $geoCheck['message'],
-            ], 422);
+        // Contrôle GPS (RM-05) : utiliser les coordonnées propres à la séance si définies
+        if ($session->lat !== null && $session->lng !== null) {
+            $courseSettings = clone $baseSettings;
+            $courseSettings->geo_lat = $session->lat;
+            $courseSettings->geo_lng = $session->lng;
+            if ($session->radius_m !== null) {
+                $courseSettings->geo_radius_m = (int) $session->radius_m;
+            }
+        } else {
+            $courseSettings = $baseSettings;
         }
 
-        // Présence cp_gate créée automatiquement lors de la première obtention validée (RM-18)
-        $cpAttendance = $this->attendanceService->recordCpGate(
-            cpUser: $user,
-            session: $session,
-            lat: (float) $lat,
-            lng: (float) $lng,
-            accuracy: (float) $accuracy,
-            distance: (float) $geoCheck['distance_m']
-        );
+        // Si le CP fournit des coordonnées GPS lors de la projection, on les vérifie
+        $cpAttendance = null;
+        if ($lat !== null && $lng !== null && $accuracy !== null) {
+            $geoCheck = $this->geoService->check($lat, $lng, $accuracy, $courseSettings);
+
+            // Mettre à jour la position GPS de la séance si elle n'était pas encore fixée
+            if ($session->lat === null && $geoCheck['allowed']) {
+                $session->update([
+                    'lat' => $lat,
+                    'lng' => $lng,
+                    'radius_m' => $courseSettings->geo_radius_m,
+                ]);
+            }
+
+            // Journalisation obligatoire dans geo_checks
+            $this->geoService->recordCheck(
+                user: $user,
+                session: $session,
+                lat: $lat,
+                lng: $lng,
+                accuracy: $accuracy,
+                distance: $geoCheck['distance_m'],
+                allowed: $geoCheck['allowed'],
+                reason: $geoCheck['code']
+            );
+
+            if (! $geoCheck['allowed']) {
+                return response()->json([
+                    'success' => false,
+                    'code' => $geoCheck['code'],
+                    'message' => $geoCheck['message'],
+                ], 422);
+            }
+
+            // Présence cp_gate créée automatiquement lors de la première obtention validée (RM-18)
+            $cpAttendance = $this->attendanceService->recordCpGate(
+                cpUser: $user,
+                session: $session,
+                lat: (float) $lat,
+                lng: (float) $lng,
+                accuracy: (float) $accuracy,
+                distance: (float) $geoCheck['distance_m']
+            );
+        } elseif ($session->lat === null || $session->lng === null) {
+            // Repli automatique sur les coordonnées du campus pour ne jamais bloquer la projection du QR
+            $session->update([
+                'lat' => (float) $courseSettings->geo_lat,
+                'lng' => (float) $courseSettings->geo_lng,
+                'radius_m' => (int) ($courseSettings->geo_radius_m ?? 100),
+            ]);
+        }
 
         // Génération du jeton signé (RM-07)
         $qrData = $this->qrTokenService->generateToken($session);
@@ -97,9 +157,9 @@ class CpApiController extends Controller
     /**
      * Liste des présences d'aujourd'hui en lecture seule pour le CP (RM-18).
      */
-    public function todayAttendances(): JsonResponse
+    public function todayAttendances(Request $request): JsonResponse
     {
-        $session = $this->sessionStateService->getActiveOpenSession();
+        $session = $this->sessionStateService->getActiveOpenSession(null, null, 'main', $request->user()->auditoire_id);
         if (! $session) {
             return response()->json([
                 'session' => null,
@@ -138,12 +198,37 @@ class CpApiController extends Controller
     public function storeManualAttendance(Request $request): JsonResponse
     {
         $request->validate([
+            'session_id' => ['nullable', 'exists:class_sessions,id'],
             'last_name' => ['required', 'string', 'max:100'],
             'middle_name' => ['nullable', 'string', 'max:100'],
             'first_name' => ['required', 'string', 'max:100'],
+            'score' => ['nullable', 'numeric', 'between:0,10'],
+            'arrived_at' => ['nullable', 'date_format:H:i'],
         ]);
 
-        $session = $this->sessionStateService->getActiveOpenSession();
+        $user = $request->user();
+        $session = null;
+
+        if ($request->filled('session_id')) {
+            $session = ClassSession::find($request->input('session_id'));
+            if ($session && $session->session_type === 'activity' && (int) $session->owner_id !== (int) $user->id) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Accès non autorisé à cette séance d\'activité.',
+                ], 403);
+            }
+            if ($session && $user->auditoire_id && $session->auditoire_id && (int) $session->auditoire_id !== (int) $user->auditoire_id) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Cette séance appartient à un autre auditoire.',
+                ], 403);
+            }
+        }
+
+        if (! $session) {
+            $session = $this->sessionStateService->getActiveOpenSession(null, null, 'main', $user->auditoire_id);
+        }
+
         if (! $session) {
             return response()->json([
                 'success' => false,
@@ -151,23 +236,45 @@ class CpApiController extends Controller
             ], 400);
         }
 
-        $nameKey = NameNormalizer::normalize(
-            trim($request->input('last_name').' '.$request->input('middle_name').' '.$request->input('first_name'))
-        );
+        $lastName = trim((string) $request->input('last_name'));
+        $middleName = $request->filled('middle_name') ? trim((string) $request->input('middle_name')) : null;
+        $firstName = trim((string) $request->input('first_name'));
+        $nameKey = NameNormalizer::generateKey($lastName, $middleName, $firstName);
+        $sortedKey = NameNormalizer::generateSortedKey($lastName, $middleName, $firstName);
+        $targetAuditoireId = $user->auditoire_id ?? $session->auditoire_id;
 
-        // Recherche ou création de la fiche étudiante (RM-17)
-        $student = Student::firstOrCreate(
-            ['name_key' => $nameKey],
-            [
-                'last_name' => trim($request->input('last_name')),
-                'middle_name' => $request->filled('middle_name') ? trim($request->input('middle_name')) : null,
-                'first_name' => trim($request->input('first_name')),
-                'created_by_user_id' => $request->user()->id,
-            ]
-        );
+        // Recherche anti-doublon ou création de la fiche étudiante (RM-17)
+        $student = Student::active()
+            ->when($targetAuditoireId, fn ($q) => $q->where('auditoire_id', $targetAuditoireId))
+            ->where(function ($q) use ($nameKey, $sortedKey): void {
+                $q->where('name_key', $nameKey);
+                if ($sortedKey !== '') {
+                    $q->orWhere('sorted_name_key', $sortedKey);
+                }
+            })
+            ->first();
+
+        if (! $student) {
+            $student = Student::create([
+                'auditoire_id' => $targetAuditoireId,
+                'last_name' => $lastName,
+                'middle_name' => $middleName,
+                'first_name' => $firstName,
+                'name_key' => $nameKey,
+                'sorted_name_key' => $sortedKey,
+                'created_by_user_id' => $user->id,
+            ]);
+        }
 
         try {
-            $attendance = $this->attendanceService->recordCpManual($session, $student, $request->user());
+            $customScore = $request->filled('score') ? (float) $request->input('score') : null;
+            $arrivalTime = null;
+            if ($request->filled('arrived_at')) {
+                $timeParts = explode(':', (string) $request->input('arrived_at'));
+                $arrivalTime = $session->starts_at->copy()->setTime((int) $timeParts[0], (int) $timeParts[1], 0);
+            }
+
+            $attendance = $this->attendanceService->recordCpManual($session, $student, $request->user(), $customScore, $arrivalTime);
 
             return response()->json([
                 'success' => true,

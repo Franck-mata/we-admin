@@ -1,0 +1,233 @@
+-- ==============================================================================
+-- TABLE DES COMPTES MICROSOFT TEAMS (ISIPA SHAUMBA AP2A)
+-- ==============================================================================
+
+CREATE TABLE IF NOT EXISTS `teams_accounts` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `full_name` varchar(255) NOT NULL,
+  `normalized_name` varchar(255) NOT NULL,
+  `teams_email` varchar(255) NOT NULL,
+  `initial_password` varchar(255) NOT NULL,
+  `user_id` bigint(20) unsigned DEFAULT NULL,
+  `is_acknowledged` tinyint(1) NOT NULL DEFAULT 0,
+  `acknowledged_at` timestamp NULL DEFAULT NULL,
+  `imported_by` bigint(20) unsigned DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `teams_accounts_teams_email_unique` (`teams_email`),
+  KEY `teams_accounts_normalized_name_index` (`normalized_name`),
+  KEY `teams_accounts_user_id_foreign` (`user_id`),
+  CONSTRAINT `teams_accounts_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Vider la table si deja creee partiellement
+TRUNCATE TABLE `teams_accounts`;
+
+INSERT INTO `teams_accounts` (`full_name`, `normalized_name`, `teams_email`, `initial_password`, `created_at`, `updated_at`) VALUES
+('AGANZE MUDERHWA DAVID', 'aganze david muderhwa', 'aganze.muderhwadavid@students.isipa.ac.cd', 'Isipa2026', NOW(), NOW()),
+('AHAMA LIMBENGA DIVIN', 'ahama divin limbenga', 'ahama.limbengadivin@students.isipa.ac.cd', 'Isipa2026', NOW(), NOW()),
+('AMBALU EGBUNDA BASTIN', 'ambalu bastin egbunda', 'ambalu.egbundabastin@students.isipa.ac.cd', 'Isipa2026', NOW(), NOW()),
+('AMBEYAKA NDJEKA PAULINE', 'ambeyaka ndjeka pauline', 'ambeyaka.ndjekapauline@students.isipa.ac.cd', 'Isipa2026', NOW(), NOW()),
+('APOPAGAME NEMELE DAN', 'apopagame dan nemele', 'apopagame.nemeledan@students.isipa.ac.cd', 'Isipa2026', NOW(), NOW()),
+('ARUBU MATAMBA Moise', 'arubu matamba moise', 'arubu.matambamoise@students.isipa.ac.cd', 'Isipa2026', NOW(), NOW()),
+('ASSUKA NDANDA Ange', 'ange assuka ndanda', 'assuka.ndandaange@students.isipa.ac.cd', 'Isipa2026', NOW(), NOW()),
+('ATIA SALEH Jose', 'atia jose saleh', 'atia.salehjose@students.isipa.ac.cd', 'Isipa2026', NOW(), NOW()),
+('AU MAMENGA FRANCIS', 'au francis mamenga', 'au.mamengafrancis@students.isipa.ac.cd', 'Isipa2027', NOW(), NOW()),
+('BAHO OVAL Borel', 'baho borel oval', 'baho.ovalborel@students.isipa.ac.cd', 'Isipa2028', NOW(), NOW()),
+('BAKUBAMA NTADILA CHANCELVIE', 'bakubama chancelvie ntadila', 'bakubama.ntadilachancelvie@students.isipa.ac.cd', 'Isipa2029', NOW(), NOW()),
+('BANEKE DALE Bonheur', 'baneke bonheur dale', 'baneke.dalebonheur@students.isipa.ac.cd', 'Isipa2030', NOW(), NOW()),
+('BANKETE NTIMA Love', 'bankete love ntima', 'bankete.ntimalove@students.isipa.ac.cd', 'Isipa2031', NOW(), NOW()),
+('BELILO BEKOTIOKO GRACE', 'bekotioko belilo grace', 'belilo.bekotiokograce@students.isipa.ac.cd', 'Isipa2032', NOW(), NOW()),
+('BEYA BEYA Emmanuel', 'beya beya emmanuel', 'beya.beyaemmanuel@students.isipa.ac.cd', 'Isipa2033', NOW(), NOW()),
+('BIJANU BIJANU Bernard', 'bernard bijanu bijanu', 'bijanu.bijanubernard@students.isipa.ac.cd', 'Isipa2034', NOW(), NOW()),
+('BILUMBU MAKIESE ALLEGRESSE', 'allegresse bilumbu makiese', 'bilumbu.makieseallegresse@students.isipa.ac.cd', 'Isipa2035', NOW(), NOW()),
+('BOKULA TSHIMENGA MIRALDI', 'bokula miraldi tshimenga', 'bokula.tshimengamiraldi@students.isipa.ac.cd', 'Isipa2036', NOW(), NOW()),
+('BOLENGE APUSU Beni', 'apusu beni bolenge', 'bolenge.apusubeni@students.isipa.ac.cd', 'Isipa2037', NOW(), NOW()),
+('BOTONDO KAPAYA MECHACK', 'botondo kapaya mechack', 'botondo.kapayamechack@students.isipa.ac.cd', 'Isipa2038', NOW(), NOW()),
+('BUNDU KUMBU ROSEMY', 'bundu kumbu rosemy', 'bundu.kumburosemy@students.isipa.ac.cd', 'Isipa2039', NOW(), NOW()),
+('BUTEKA MOSHA Wivine', 'buteka mosha wivine', 'buteka.moshawivine@students.isipa.ac.cd', 'Isipa2040', NOW(), NOW()),
+('BWASA NZITA Vergaut', 'bwasa nzita vergaut', 'bwasa.nzitavergaut@students.isipa.ac.cd', 'Isipa2041', NOW(), NOW()),
+('BWEKENA NZILA JONATHAN', 'bwekena jonathan nzila', 'bwekena.nzilajonathan@students.isipa.ac.cd', 'Isipa2042', NOW(), NOW()),
+('BYAKUSAKA OLIVE PRINCESSE', 'byakusaka olive princesse', 'byakusaka.oliveprincesse@students.isipa.ac.cd', 'Isipa2043', NOW(), NOW());
+
+INSERT INTO `teams_accounts` (`full_name`, `normalized_name`, `teams_email`, `initial_password`, `created_at`, `updated_at`) VALUES
+('DIALUNGANA DIAKIESE Merveille', 'diakiese dialungana merveille', 'dialungana.diakiesemerveille@students.isipa.ac.cd', 'Isipa2044', NOW(), NOW()),
+('DIT-NZAU NZAMBA Chaid', 'chaid dit-nzau nzamba', 'dit-nzau.nzambachaid@students.isipa.ac.cd', 'Isipa2045', NOW(), NOW()),
+('DITUTU LUABEYA DIDIER', 'didier ditutu luabeya', 'ditutu.luabeyadidier@students.isipa.ac.cd', 'Isipa2046', NOW(), NOW()),
+('DJAMBA AVAKI Eunice', 'avaki djamba eunice', 'djamba.avakieunice@students.isipa.ac.cd', 'Isipa2047', NOW(), NOW()),
+('EDJO LOKAS Hope', 'edjo hope lokas', 'edjo.lokashope@students.isipa.ac.cd', 'Isipa2048', NOW(), NOW()),
+('GBENGOMBE YANZO GODELIVE', 'gbengombe godelive yanzo', 'gbengombe.yanzogodelive@students.isipa.ac.cd', 'Isipa2049', NOW(), NOW()),
+('GESOMBO SANGATE Dominique', 'dominique gesombo sangate', 'gesombo.sangatedominique@students.isipa.ac.cd', 'Isipa2050', NOW(), NOW()),
+('GOVINE LUMOMBO ALIMETI', 'alimeti govine lumombo', 'govine.lumomboalimeti@students.isipa.ac.cd', 'Isipa2051', NOW(), NOW()),
+('GWEMA MUANDA Sclaver', 'gwema muanda sclaver', 'gwema.muandasclaver@students.isipa.ac.cd', 'Isipa2052', NOW(), NOW()),
+('IKAMBE DIEMADE THERESE', 'diemade ikambe therese', 'ikambe.diemadetherese@students.isipa.ac.cd', 'Isipa2053', NOW(), NOW()),
+('IKUMA BOKOLE Frederic', 'bokole frederic ikuma', 'ikuma.bokolefrederic@students.isipa.ac.cd', 'Isipa2054', NOW(), NOW()),
+('ILEKANA BOULU Kelly', 'boulu ilekana kelly', 'ilekana.boulukelly@students.isipa.ac.cd', 'Isipa2055', NOW(), NOW()),
+('KABAMBA NTSHIEKA Isaac', 'isaac kabamba ntshieka', 'kabamba.ntshiekaisaac@students.isipa.ac.cd', 'Isipa2056', NOW(), NOW()),
+('KABATANCI NKUNGULA RAMAZANI', 'kabatanci nkungula ramazani', 'kabatanci.nkungularamazani@students.isipa.ac.cd', 'Isipa2057', NOW(), NOW()),
+('KABELA KAY Chantal', 'chantal kabela kay', 'kabela.kaychantal@students.isipa.ac.cd', 'Isipa2058', NOW(), NOW()),
+('KADIMA WANYANGE Joseph', 'joseph kadima wanyange', 'kadima.wanyangejoseph@students.isipa.ac.cd', 'Isipa2059', NOW(), NOW()),
+('KALALA MUAMBA RINX', 'kalala muamba rinx', 'kalala.muambarinx@students.isipa.ac.cd', 'Isipa2060', NOW(), NOW()),
+('KALALA CILOLO DAVID', 'cilolo david kalala', 'kalala.cilolodavid@students.isipa.ac.cd', 'Isipa2061', NOW(), NOW()),
+('KALAMBAY MAWULA Henock', 'henock kalambay mawula', 'kalambay.mawulahenock@students.isipa.ac.cd', 'Isipa2062', NOW(), NOW()),
+('KALEMBA SEMBE Dell', 'dell kalemba sembe', 'kalemba.sembedell@students.isipa.ac.cd', 'Isipa2063', NOW(), NOW()),
+('KALOMA SURUBE Emmanuel', 'emmanuel kaloma surube', 'kaloma.surubeemmanuel@students.isipa.ac.cd', 'Isipa2064', NOW(), NOW()),
+('KALONDA ORNELLA ORNELLA', 'kalonda ornella ornella', 'kalonda.ornellaornella@students.isipa.ac.cd', 'Isipa2065', NOW(), NOW()),
+('KAMBA KAMBA John', 'john kamba kamba', 'kamba.kambajohn@students.isipa.ac.cd', 'Isipa2066', NOW(), NOW()),
+('KAMBALE KIRERETO Joslin', 'joslin kambale kirereto', 'kambale.kireretojoslin@students.isipa.ac.cd', 'Isipa2067', NOW(), NOW()),
+('KAMBAMBA NGUNZA NATHAN', 'kambamba nathan ngunza', 'kambamba.ngunzanathan@students.isipa.ac.cd', 'Isipa2068', NOW(), NOW());
+
+INSERT INTO `teams_accounts` (`full_name`, `normalized_name`, `teams_email`, `initial_password`, `created_at`, `updated_at`) VALUES
+('KAMBAMBA BIAKA Isaac', 'biaka isaac kambamba', 'kambamba.biakaisaac@students.isipa.ac.cd', 'Isipa2069', NOW(), NOW()),
+('KAMBE MI-MANZEL Agabus', 'agabus kambe mi-manzel', 'kambe.mi-manzelagabus@students.isipa.ac.cd', 'Isipa2070', NOW(), NOW()),
+('KAMWIZIKU DANIEL DANIEL', 'daniel daniel kamwiziku', 'kamwiziku.danieldaniel@students.isipa.ac.cd', 'Isipa2071', NOW(), NOW()),
+('KANZENGENESI YALA Hussein', 'hussein kanzengenesi yala', 'kanzengenesi.yalahussein@students.isipa.ac.cd', 'Isipa2072', NOW(), NOW()),
+('KASANJI YOMBU JOEL', 'joel kasanji yombu', 'kasanji.yombujoel@students.isipa.ac.cd', 'Isipa2073', NOW(), NOW()),
+('KASENGA KALAMBAYI CLAUDE', 'claude kalambayi kasenga', 'kasenga.kalambayiclaude@students.isipa.ac.cd', 'Isipa2074', NOW(), NOW()),
+('KASEYA TSHAKULOMBA', 'kaseya tshakulomba', 'Christopherkaseya.tshakulombachristopher@students.isipa.ac.cd', 'Isipa2075', NOW(), NOW()),
+('KASHINGI KABALA Miriam', 'kabala kashingi miriam', 'kashingi.kabalamiriam@students.isipa.ac.cd', 'Isipa2076', NOW(), NOW()),
+('KASIKILA KYAMONA JEANNOT', 'jeannot kasikila kyamona', 'kasikila.kyamonajeannot@students.isipa.ac.cd', 'Isipa2077', NOW(), NOW()),
+('KASONGO YENGA YENGA', 'kasongo yenga yenga', 'EMMANUELkasongo.yengayengaemmanuel@students.isipa.ac.cd', 'Isipa2078', NOW(), NOW()),
+('KATSO KALIMIDHU Cyril', 'cyril kalimidhu katso', 'katso.kalimidhucyril@students.isipa.ac.cd', 'Isipa2079', NOW(), NOW()),
+('KHONDE MAVINGA BERTY', 'berty khonde mavinga', 'khonde.mavingaberty@students.isipa.ac.cd', 'Isipa2080', NOW(), NOW()),
+('KINI NZITA Glody', 'glody kini nzita', 'kini.nzitaglody@students.isipa.ac.cd', 'Isipa2082', NOW(), NOW()),
+('KINKELA DIAYIKUA Claparede', 'claparede diayikua kinkela', 'kinkela.diayikuaclaparede@students.isipa.ac.cd', 'Isipa2083', NOW(), NOW()),
+('KIZUMINDE MUPATA Stephanie', 'kizuminde mupata stephanie', 'kizuminde.mupatastephanie@students.isipa.ac.cd', 'Isipa2084', NOW(), NOW()),
+('KOGENGBA ANZOWE Patrice', 'anzowe kogengba patrice', 'kogengba.anzowepatrice@students.isipa.ac.cd', 'Isipa2085', NOW(), NOW()),
+('KOMISSO BASUE Samantha', 'basue komisso samantha', 'komisso.basuesamantha@students.isipa.ac.cd', 'Isipa2086', NOW(), NOW()),
+('KUKA BWABWA CLAUDE', 'bwabwa claude kuka', 'kuka.bwabwaclaude@students.isipa.ac.cd', 'Isipa2087', NOW(), NOW()),
+('KUMBI KAYONDA PLAMEDI', 'kayonda kumbi plamedi', 'kumbi.kayondaplamedi@students.isipa.ac.cd', 'Isipa2088', NOW(), NOW()),
+('KUTISHI NAWEJ Delben', 'delben kutishi nawej', 'kutishi.nawejdelben@students.isipa.ac.cd', 'Isipa2089', NOW(), NOW()),
+('KYUNGU KABWE PLAMEDI', 'kabwe kyungu plamedi', 'kyungu.kabweplamedi@students.isipa.ac.cd', 'Isipa2090', NOW(), NOW()),
+('KYUNGU OLANGI Joseph', 'joseph kyungu olangi', 'kyungu.olangijoseph@students.isipa.ac.cd', 'Isipa2091', NOW(), NOW()),
+('LAYI DUKA Glodi', 'duka glodi layi', 'layi.dukaglodi@students.isipa.ac.cd', 'Isipa2092', NOW(), NOW()),
+('LEKO MUKEMBI MARIE', 'leko marie mukembi', 'leko.mukembimarie@students.isipa.ac.cd', 'Isipa2093', NOW(), NOW()),
+('LOKELA YANGA Jael', 'jael lokela yanga', 'lokela.yangajael@students.isipa.ac.cd', 'Isipa2094', NOW(), NOW());
+
+INSERT INTO `teams_accounts` (`full_name`, `normalized_name`, `teams_email`, `initial_password`, `created_at`, `updated_at`) VALUES
+('LONDA MONZELA Christ en vie', 'christ en londa monzela vie', 'londa.monzelachristenvie@students.isipa.ac.cd', 'Isipa2095', NOW(), NOW()),
+('LUFUNGULA MANGE Prince', 'lufungula mange prince', 'lufungula.mangeprince@students.isipa.ac.cd', 'Isipa2096', NOW(), NOW()),
+('LUTANGU DEDEL MAGALIE', 'dedel lutangu magalie', 'lutangu.dedelmagalie@students.isipa.ac.cd', 'Isipa2097', NOW(), NOW()),
+('LUTUMBA MANSANGA PLAMEDIE', 'lutumba mansanga plamedie', 'lutumba.mansangaplamedie@students.isipa.ac.cd', 'Isipa2098', NOW(), NOW()),
+('LUYEYE MAKAKASA Chelsea', 'chelsea luyeye makakasa', 'luyeye.makakasachelsea@students.isipa.ac.cd', 'Isipa2099', NOW(), NOW()),
+('MADONGO EKPOWA Annabelle', 'annabelle ekpowa madongo', 'madongo.ekpowaannabelle@students.isipa.ac.cd', 'Isipa2100', NOW(), NOW()),
+('MAFUKU MAMBONGO PIEVY', 'mafuku mambongo pievy', 'mafuku.mambongopievy@students.isipa.ac.cd', 'Isipa2101', NOW(), NOW()),
+('MAFUTA DAVFLEY DAVFLEY', 'davfley davfley mafuta', 'mafuta.davfleydavfley@students.isipa.ac.cd', 'Isipa2102', NOW(), NOW()),
+('MAKEDIKA MAKEDIKA SIMON', 'makedika makedika simon', 'makedika.makedikasimon@students.isipa.ac.cd', 'Isipa2103', NOW(), NOW()),
+('MAKELELE LAP Odrade', 'lap makelele odrade', 'makelele.lapodrade@students.isipa.ac.cd', 'Isipa2104', NOW(), NOW()),
+('MALA DANIEL Daniel', 'daniel daniel mala', 'mala.danieldaniel@students.isipa.ac.cd', 'Isipa2105', NOW(), NOW()),
+('MALAMBU LUZWALU JAEL', 'jael luzwalu malambu', 'malambu.luzwalujael@students.isipa.ac.cd', 'Isipa2106', NOW(), NOW()),
+('MALELI MANZOLINVA Guerchom', 'guerchom maleli manzolinva', 'maleli.manzolinvaguerchom@students.isipa.ac.cd', 'Isipa2107', NOW(), NOW()),
+('MANGONGO MOSANDO EGIDE', 'egide mangongo mosando', 'mangongo.mosandoegide@students.isipa.ac.cd', 'Isipa2108', NOW(), NOW()),
+('MASANKA BADIBANGA EL NATHAN', 'badibanga el masanka nathan', 'masanka.badibangaelnathan@students.isipa.ac.cd', 'Isipa2109', NOW(), NOW()),
+('MASENGU MUTOMBO MARLENE', 'marlene masengu mutombo', 'masengu.mutombomarlene@students.isipa.ac.cd', 'Isipa2110', NOW(), NOW()),
+('MASIDA KASIMU Rachel', 'kasimu masida rachel', 'masida.kasimurachel@students.isipa.ac.cd', 'Isipa2111', NOW(), NOW()),
+('MASINGAMENE MAMBOTE', 'mambote masingamene', 'SEPHORAmasingamene.mambotesephora@students.isipa.ac.cd', 'Isipa2112', NOW(), NOW()),
+('MASSAMBA MBULUKOKI Meshack', 'massamba mbulukoki meshack', 'massamba.mbulukokimeshack@students.isipa.ac.cd', 'Isipa2113', NOW(), NOW()),
+('MATELEKA RAMAZAMI GAD', 'gad mateleka ramazami', 'mateleka.ramazamigad@students.isipa.ac.cd', 'Isipa2114', NOW(), NOW()),
+('MATEMBO MUMENE Lance', 'lance matembo mumene', 'matembo.mumenelance@students.isipa.ac.cd', 'Isipa2115', NOW(), NOW()),
+('MATONDO ANOBE GRACE', 'anobe grace matondo', 'matondo.anobegrace@students.isipa.ac.cd', 'Isipa2116', NOW(), NOW()),
+('MATUBA MALAMA BENI', 'beni malama matuba', 'matuba.malamabeni@students.isipa.ac.cd', 'Isipa2117', NOW(), NOW()),
+('MAVINGA BASIMA FORTUNA', 'basima fortuna mavinga', 'mavinga.basimafortuna@students.isipa.ac.cd', 'Isipa2118', NOW(), NOW()),
+('MAYANGI MANZA EVODIE', 'evodie manza mayangi', 'mayangi.manzaevodie@students.isipa.ac.cd', 'Isipa2119', NOW(), NOW());
+
+INSERT INTO `teams_accounts` (`full_name`, `normalized_name`, `teams_email`, `initial_password`, `created_at`, `updated_at`) VALUES
+('MAYEMBA NLANDU Noella', 'mayemba nlandu noella', 'mayemba.nlandunoella@students.isipa.ac.cd', 'Isipa2120', NOW(), NOW()),
+('MAYUMA NKEBA Grasuffit', 'grasuffit mayuma nkeba', 'mayuma.nkebagrasuffit@students.isipa.ac.cd', 'Isipa2121', NOW(), NOW()),
+('MBAMBA MBUYI Dorinel', 'dorinel mbamba mbuyi', 'mbamba.mbuyidorinel@students.isipa.ac.cd', 'Isipa2122', NOW(), NOW()),
+('MBAYA TSHITENGE Larosee', 'larosee mbaya tshitenge', 'mbaya.tshitengelarosee@students.isipa.ac.cd', 'Isipa2123', NOW(), NOW()),
+('MBAYA TSHIMANGA Plamedi', 'mbaya plamedi tshimanga', 'mbaya.tshimangaplamedi@students.isipa.ac.cd', 'Isipa2124', NOW(), NOW()),
+('MBENZA MBONGO Jephte', 'jephte mbenza mbongo', 'mbenza.mbongojephte@students.isipa.ac.cd', 'Isipa2125', NOW(), NOW()),
+('MBIANGA KUKU Chancel', 'chancel kuku mbianga', 'mbianga.kukuchancel@students.isipa.ac.cd', 'Isipa2126', NOW(), NOW()),
+('MBIYAVANGA SEYAKUAKU', 'mbiyavanga seyakuaku', 'CHRISTIANmbiyavanga.seyakuakuchristian@students.isipa.ac.cd', 'Isipa2127', NOW(), NOW()),
+('MBOSO NSIALA Rufus', 'mboso nsiala rufus', 'mboso.nsialarufus@students.isipa.ac.cd', 'Isipa2128', NOW(), NOW()),
+('MBOYO MOLA GEDEON', 'gedeon mboyo mola', 'mboyo.molagedeon@students.isipa.ac.cd', 'Isipa2129', NOW(), NOW()),
+('MBUNDI YA MBUNDI MERVEILLE', 'mbundi mbundi merveille ya', 'mbundi.yambundimerveille@students.isipa.ac.cd', 'Isipa2130', NOW(), NOW()),
+('MEBI MOSWE DAVID', 'david mebi moswe', 'mebi.moswedavid@students.isipa.ac.cd', 'Isipa2131', NOW(), NOW()),
+('MFUTILA JERLINEL Diamant', 'diamant jerlinel mfutila', 'mfutila.jerlineldiamant@students.isipa.ac.cd', 'Isipa2132', NOW(), NOW()),
+('MILAMBO BASILANGA GRADY', 'basilanga grady milambo', 'milambo.basilangagrady@students.isipa.ac.cd', 'Isipa2133', NOW(), NOW()),
+('MISKA LONAR Jean', 'jean lonar miska', 'miska.lonarjean@students.isipa.ac.cd', 'Isipa2134', NOW(), NOW()),
+('MITEU KATUMBA KEVIN', 'katumba kevin miteu', 'miteu.katumbakevin@students.isipa.ac.cd', 'Isipa2135', NOW(), NOW()),
+('MOKAKANDO NKELE Isaac', 'isaac mokakando nkele', 'mokakando.nkeleisaac@students.isipa.ac.cd', 'Isipa2136', NOW(), NOW()),
+('MONDIMINA EMBUMBA SACREE', 'embumba mondimina sacree', 'mondimina.embumbasacree@students.isipa.ac.cd', 'Isipa2137', NOW(), NOW()),
+('MONGA MWEMA BERTHONY', 'berthony monga mwema', 'monga.mwemaberthony@students.isipa.ac.cd', 'Isipa2138', NOW(), NOW()),
+('MONINGA LIKOBATA MIRA', 'likobata mira moninga', 'moninga.likobatamira@students.isipa.ac.cd', 'Isipa2139', NOW(), NOW()),
+('MOSENGWO MWANAMOKE', 'mosengwo mwanamoke', 'EXAUCEmosengwo.mwanamokeexauce@students.isipa.ac.cd', 'Isipa2140', NOW(), NOW()),
+('MOSILO MOZAISO JONAS', 'jonas mosilo mozaiso', 'mosilo.mozaisojonas@students.isipa.ac.cd', 'Isipa2141', NOW(), NOW()),
+('MOUKOTI SHEILA ALIYA', 'aliya moukoti sheila', 'moukoti.sheilaaliya@students.isipa.ac.cd', 'Isipa2142', NOW(), NOW()),
+('MPIANA MBUNDA DAVID', 'david mbunda mpiana', 'mpiana.mbundadavid@students.isipa.ac.cd', 'Isipa2143', NOW(), NOW()),
+('MPUTU KABASELE LYNA', 'kabasele lyna mputu', 'mputu.kabaselelyna@students.isipa.ac.cd', 'Isipa2144', NOW(), NOW());
+
+INSERT INTO `teams_accounts` (`full_name`, `normalized_name`, `teams_email`, `initial_password`, `created_at`, `updated_at`) VALUES
+('MUANDA BAMUENEKO Arsene', 'arsene bamueneko muanda', 'muanda.bamuenekoarsene@students.isipa.ac.cd', 'Isipa2145', NOW(), NOW()),
+('MUBAYA MADUA Prince', 'madua mubaya prince', 'mubaya.maduaprince@students.isipa.ac.cd', 'Isipa2146', NOW(), NOW()),
+('MUJINGA KAMUNGA BENITHA', 'benitha kamunga mujinga', 'mujinga.kamungabenitha@students.isipa.ac.cd', 'Isipa2147', NOW(), NOW()),
+('MUKADI MUKADI Godeleve', 'godeleve mukadi mukadi', 'mukadi.mukadigodeleve@students.isipa.ac.cd', 'Isipa2148', NOW(), NOW()),
+('MUKE TUSEY Benedicte', 'benedicte muke tusey', 'muke.tuseybenedicte@students.isipa.ac.cd', 'Isipa2149', NOW(), NOW()),
+('MUKENDI MUKOKA ROSE', 'mukendi mukoka rose', 'mukendi.mukokarose@students.isipa.ac.cd', 'Isipa2150', NOW(), NOW()),
+('MUKWANSEKE NDAYWEL Oday', 'mukwanseke ndaywel oday', 'mukwanseke.ndayweloday@students.isipa.ac.cd', 'Isipa2151', NOW(), NOW()),
+('MULANGWA MUSA PATIENT', 'mulangwa musa patient', 'mulangwa.musapatient@students.isipa.ac.cd', 'Isipa2152', NOW(), NOW()),
+('MULEBA KASONGA OSEE', 'kasonga muleba osee', 'muleba.kasongaosee@students.isipa.ac.cd', 'Isipa2153', NOW(), NOW()),
+('MULOBE BANZA EMERDY', 'banza emerdy mulobe', 'mulobe.banzaemerdy@students.isipa.ac.cd', 'Isipa2154', NOW(), NOW()),
+('MUSAU KABENGELE DADA', 'dada kabengele musau', 'musau.kabengeledada@students.isipa.ac.cd', 'Isipa2155', NOW(), NOW()),
+('MUSIETA IBANSELE Willy', 'ibansele musieta willy', 'musieta.ibanselewilly@students.isipa.ac.cd', 'Isipa2156', NOW(), NOW()),
+('MUSOLONGO KUNGI RENE', 'kungi musolongo rene', 'musolongo.kungirene@students.isipa.ac.cd', 'Isipa2157', NOW(), NOW()),
+('MUTEBA KABAMBA DIVIN', 'divin kabamba muteba', 'muteba.kabambadivin@students.isipa.ac.cd', 'Isipa2158', NOW(), NOW()),
+('MUTSHAIL DINGOMB EPHRAIM', 'dingomb ephraim mutshail', 'mutshail.dingombephraim@students.isipa.ac.cd', 'Isipa2159', NOW(), NOW()),
+('MUYA KANTOLA Nathan', 'kantola muya nathan', 'muya.kantolanathan@students.isipa.ac.cd', 'Isipa2160', NOW(), NOW()),
+('NENE OUMOU Diallo', 'diallo nene oumou', 'nene.oumoudiallo@students.isipa.ac.cd', 'Isipa2161', NOW(), NOW()),
+('NGOIE IFOSOLOLO LOUANGE', 'ifosololo louange ngoie', 'ngoie.ifosolololouange@students.isipa.ac.cd', 'Isipa2162', NOW(), NOW()),
+('NKAKUNDULU DUKI OSEE', 'duki nkakundulu osee', 'nkakundulu.dukiosee@students.isipa.ac.cd', 'Isipa2163', NOW(), NOW()),
+('NKOSI MALOBA miradie', 'maloba miradie nkosi', 'nkosi.malobamiradie@students.isipa.ac.cd', 'Isipa2164', NOW(), NOW()),
+('NSENGA MUKUBU MOISE', 'moise mukubu nsenga', 'nsenga.mukubumoise@students.isipa.ac.cd', 'Isipa2165', NOW(), NOW()),
+('NSINGI KUTIYA MIRADI', 'kutiya miradi nsingi', 'nsingi.kutiyamiradi@students.isipa.ac.cd', 'Isipa2166', NOW(), NOW()),
+('NTAMBU MASSOMBO Christiane', 'christiane massombo ntambu', 'ntambu.massombochristiane@students.isipa.ac.cd', 'Isipa2167', NOW(), NOW()),
+('NTANGU ZANGA Mariam', 'mariam ntangu zanga', 'ntangu.zangamariam@students.isipa.ac.cd', 'Isipa2168', NOW(), NOW()),
+('NYAMWEZI BAHIZIRE christine', 'bahizire christine nyamwezi', 'nyamwezi.bahizirechristine@students.isipa.ac.cd', 'Isipa2169', NOW(), NOW());
+
+INSERT INTO `teams_accounts` (`full_name`, `normalized_name`, `teams_email`, `initial_password`, `created_at`, `updated_at`) VALUES
+('NYEMBA KAPIAMBA KERENE', 'kapiamba kerene nyemba', 'nyemba.kapiambakerene@students.isipa.ac.cd', 'Isipa2170', NOW(), NOW()),
+('NYONGWA MALAWU isaac', 'isaac malawu nyongwa', 'nyongwa.malawuisaac@students.isipa.ac.cd', 'Isipa2171', NOW(), NOW()),
+('NZAU DIMAVINGA RHOSSNY', 'dimavinga nzau rhossny', 'nzau.dimavingarhossny@students.isipa.ac.cd', 'Isipa2172', NOW(), NOW()),
+('NZINGA MATONDO Grace', 'grace matondo nzinga', 'nzinga.matondograce@students.isipa.ac.cd', 'Isipa2173', NOW(), NOW()),
+('NZOLI LOFETE Erick', 'erick lofete nzoli', 'nzoli.lofeteerick@students.isipa.ac.cd', 'Isipa2174', NOW(), NOW()),
+('NZONZO SALA YEMIMA', 'nzonzo sala yemima', 'nzonzo.salayemima@students.isipa.ac.cd', 'Isipa2175', NOW(), NOW()),
+('NZUNDU HANAKOKO Hesed', 'hanakoko hesed nzundu', 'nzundu.hanakokohesed@students.isipa.ac.cd', 'Isipa2176', NOW(), NOW()),
+('OKANDA KANIKI Chris', 'chris kaniki okanda', 'okanda.kanikichris@students.isipa.ac.cd', 'Isipa2177', NOW(), NOW()),
+('OKITO DJONGA Paul', 'djonga okito paul', 'okito.djongapaul@students.isipa.ac.cd', 'Isipa2178', NOW(), NOW()),
+('OKITO OLENGA AUGUSTIN', 'augustin okito olenga', 'okito.olengaaugustin@students.isipa.ac.cd', 'Isipa2179', NOW(), NOW()),
+('OLERWA WALO Lydie', 'lydie olerwa walo', 'olerwa.walolydie@students.isipa.ac.cd', 'Isipa2180', NOW(), NOW()),
+('OMALANGA ALAKO Dorcas', 'alako dorcas omalanga', 'omalanga.alakodorcas@students.isipa.ac.cd', 'Isipa2181', NOW(), NOW()),
+('PANZU PANZU KEREN', 'keren panzu panzu', 'panzu.panzukeren@students.isipa.ac.cd', 'Isipa2182', NOW(), NOW()),
+('RUTAKAZA OMENA SERGE', 'omena rutakaza serge', 'rutakaza.omenaserge@students.isipa.ac.cd', 'Isipa2183', NOW(), NOW()),
+('SADI LOPONGO Joseph', 'joseph lopongo sadi', 'sadi.lopongojoseph@students.isipa.ac.cd', 'Isipa2184', NOW(), NOW()),
+('SELEMBI YAMONDO MECHACK', 'mechack selembi yamondo', 'selembi.yamondomechack@students.isipa.ac.cd', 'Isipa2185', NOW(), NOW()),
+('TANGA TUMBA Jolie', 'jolie tanga tumba', 'tanga.tumbajolie@students.isipa.ac.cd', 'Isipa2186', NOW(), NOW()),
+('TCHITO MWENZE Emmanuel', 'emmanuel mwenze tchito', 'tchito.mwenzeemmanuel@students.isipa.ac.cd', 'Isipa2187', NOW(), NOW()),
+('TSHAMA TSHIKA GLOIRE', 'gloire tshama tshika', 'tshama.tshikagloire@students.isipa.ac.cd', 'Isipa2188', NOW(), NOW()),
+('TSHIBANGU YOWA SURPRICIEL', 'surpriciel tshibangu yowa', 'tshibangu.yowasurpriciel@students.isipa.ac.cd', 'Isipa2189', NOW(), NOW()),
+('TSHIDITETA MALWASA Honoria', 'honoria malwasa tshiditeta', 'tshiditeta.malwasahonoria@students.isipa.ac.cd', 'Isipa2190', NOW(), NOW()),
+('TSHIMBALANGA LUABINTU Obed', 'luabintu obed tshimbalanga', 'tshimbalanga.luabintuobed@students.isipa.ac.cd', 'Isipa2191', NOW(), NOW()),
+('TSHINYANGU MUBIAYI ISRAEL', 'israel mubiayi tshinyangu', 'tshinyangu.mubiayiisrael@students.isipa.ac.cd', 'Isipa2192', NOW(), NOW()),
+('TSHISHINDA SONY MOISE', 'moise sony tshishinda', 'tshishinda.sonymoise@students.isipa.ac.cd', 'Isipa2193', NOW(), NOW()),
+('TUNGA PANZA Laurent', 'laurent panza tunga', 'tunga.panzalaurent@students.isipa.ac.cd', 'Isipa2194', NOW(), NOW());
+
+INSERT INTO `teams_accounts` (`full_name`, `normalized_name`, `teams_email`, `initial_password`, `created_at`, `updated_at`) VALUES
+('WANGA MALESA Blessing', 'blessing malesa wanga', 'wanga.malesablessing@students.isipa.ac.cd', 'Isipa2195', NOW(), NOW()),
+('WANI UBOMBA GAELLE', 'gaelle ubomba wani', 'wani.ubombagaelle@students.isipa.ac.cd', 'Isipa2196', NOW(), NOW()),
+('WENENGE GEYU GEDEON', 'gedeon geyu wenenge', 'wenenge.geyugedeon@students.isipa.ac.cd', 'Isipa2197', NOW(), NOW()),
+('YALHO EYALE Fraguy', 'eyale fraguy yalho', 'yalho.eyalefraguy@students.isipa.ac.cd', 'Isipa2198', NOW(), NOW()),
+('YANZAPA BALANDEKE Fernande', 'balandeke fernande yanzapa', 'yanzapa.balandekefernande@students.isipa.ac.cd', 'Isipa2199', NOW(), NOW()),
+('YEMA OLONGO DJEYSI', 'djeysi olongo yema', 'yema.olongodjeysi@students.isipa.ac.cd', 'Isipa2200', NOW(), NOW());
+
+-- ==============================================================================
+-- LIAISON AUTOMATIQUE INITIALE AVEC LES UTILISATEURS EXISTANTS
+-- ==============================================================================
+UPDATE `teams_accounts` ta
+INNER JOIN `users` u ON (
+    LOWER(TRIM(ta.full_name)) = LOWER(TRIM(CONCAT(u.last_name, ' ', u.first_name)))
+    OR LOWER(TRIM(ta.full_name)) = LOWER(TRIM(CONCAT(u.last_name, ' ', u.middle_name, ' ', u.first_name)))
+    OR LOWER(TRIM(ta.full_name)) = LOWER(TRIM(CONCAT(u.first_name, ' ', u.last_name)))
+)
+SET ta.user_id = u.id;

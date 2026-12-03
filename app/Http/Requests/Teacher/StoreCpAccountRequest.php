@@ -26,6 +26,9 @@ class StoreCpAccountRequest extends FormRequest
     {
         return [
             'role' => ['required', 'string', 'in:cp,cpa'],
+            'auditoire_id' => ['nullable', 'exists:auditoires,id'],
+            'course_id' => ['nullable', 'exists:courses,id'],
+            'main_course_title' => ['nullable', 'string', 'max:150'],
             'last_name' => ['required', 'string', 'max:100'],
             'middle_name' => ['nullable', 'string', 'max:100'],
             'first_name' => ['required', 'string', 'max:100'],

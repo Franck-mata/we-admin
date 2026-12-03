@@ -11,12 +11,28 @@
     <link rel="icon" type="image/png" href="{{ asset('images/logo.png') }}">
     <link rel="shortcut icon" type="image/png" href="{{ asset('images/logo.png') }}">
     <link rel="apple-touch-icon" href="{{ asset('images/logo.png') }}">
-    <link rel="manifest" href="/manifest.webmanifest">
 
     <title>@yield('title', 'Connexion') - {{ config('app.name', 'WeAdmin') }}</title>
 
     <!-- Assets Vite (Bootstrap 5 + Styles Gin-Vue-Admin) -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <script>
+        // Nettoyage automatique des anciens Service Workers et caches résiduels
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistrations().then(function(registrations) {
+                for (var registration of registrations) {
+                    registration.unregister();
+                }
+            }).catch(function() {});
+        }
+        if ('caches' in window) {
+            caches.keys().then(function(names) {
+                for (var name of names) {
+                    caches.delete(name);
+                }
+            }).catch(function() {});
+        }
+    </script>
 </head>
 <body class="p-0 m-0 bg-white auth-body">
     <div class="gva-auth-wrapper">

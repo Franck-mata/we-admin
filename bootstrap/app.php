@@ -31,6 +31,25 @@ return Application::configure(basePath: dirname(__DIR__))
             SecurityHeaders::class,
         ]);
 
+        // Redirection personnalisée pour les utilisateurs déjà authentifiés (middleware guest)
+        // Évite la boucle infinie vers "/" qui provoquait l'erreur ERR_TOO_MANY_REDIRECTS et le blocage des cookies
+        $middleware->redirectUsersTo(function (Request $request) {
+            $user = $request->user();
+            if (! $user) {
+                return route('login');
+            }
+
+            if ($user->isTeacher()) {
+                return route('teacher.dashboard');
+            }
+
+            if ($user->isCpOrCpa()) {
+                return route('cp.dashboard');
+            }
+
+            return route('student.dashboard');
+        });
+
         $middleware->alias([
             'role' => EnsureRole::class,
             'confirmed.profile' => EnsureProfileConfirmed::class,

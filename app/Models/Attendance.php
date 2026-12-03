@@ -24,6 +24,7 @@ class Attendance extends Model
         'lng',
         'accuracy_m',
         'distance_m',
+        'device_fingerprint',
         'validated_by',
         'validated_at',
         'note',

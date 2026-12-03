@@ -1,4 +1,3 @@
-
 <?php
 
 namespace App\Http\Controllers\Teacher;
@@ -6,10 +5,13 @@ namespace App\Http\Controllers\Teacher;
 use App\Http\Controllers\Controller;
 use App\Models\AbsenceJustification;
 use App\Models\Attendance;
+use App\Models\Auditoire;
 use App\Models\ClassSession;
 use App\Models\Course;
 use App\Models\Student;
+use App\Models\StudentQuarantine;
 use App\Models\User;
+use App\Services\NameNormalizer;
 use App\Services\SessionStateService;
 use App\Services\StatsService;
 use Carbon\Carbon;
@@ -27,11 +29,12 @@ class DashboardController extends Controller
     /**
      * Tableau de bord principal du titulaire (Section 4.1 & 10.4).
      */
-    public function index(): View
+    public function index(Request $request): View
     {
         $this->syncStudents();
-        $course = Course::first();
-        $activeSession = $this->sessionStateService->getActiveOpenSession();
+        $teacher = $request->user();
+        $course = Course::where('teacher_id', $teacher->id)->first() ?? Course::first();
+        $activeSession = $this->sessionStateService->getActiveOpenSession($course, $teacher, 'main');
         $terminatedSessions = $this->statsService->getTerminatedSessions($course);
 
         // Statistiques de la séance du jour (ou active)
@@ -47,7 +50,9 @@ class DashboardController extends Controller
         if ($activeSession) {
             $todayStats = $this->statsService->getSessionStats($activeSession);
         } else {
-            $latestToday = ClassSession::whereDate('starts_at', Carbon::today(config('app.timezone')))
+            $latestToday = ClassSession::where('owner_id', $teacher->id)
+                ->where('session_type', 'main')
+                ->whereDate('starts_at', Carbon::today(config('app.timezone')))
                 ->orderByDesc('starts_at')
                 ->first();
             if ($latestToday) {
@@ -79,7 +84,7 @@ class DashboardController extends Controller
             'averageAttendanceRate' => $averageAttendanceRate,
             'sessionTrend' => $sessionTrend,
             'topStudents' => $enrolledLeaderboard->take(5),
-            'totalStudentsCount' => Student::whereNotNull('enrolled_at')->count(),
+            'totalStudentsCount' => Student::active()->whereNotNull('enrolled_at')->count(),
             'pendingAbsenceAlertsCount' => AbsenceJustification::where('status', 'pending')->count(),
         ]);
     }
@@ -99,11 +104,15 @@ class DashboardController extends Controller
     /**
      * Écran central d'appel nominal en temps réel (Section 4.1 & 6.3).
      */
-    public function today(): View
+    public function today(Request $request): View
     {
-        $activeSession = $this->sessionStateService->getActiveOpenSession();
+        $teacher = $request->user();
+        $course = Course::where('teacher_id', $teacher->id)->first() ?? Course::first();
+        $activeSession = $this->sessionStateService->getActiveOpenSession($course, $teacher, 'main');
         if (! $activeSession) {
-            $activeSession = ClassSession::whereDate('starts_at', Carbon::today(config('app.timezone')))
+            $activeSession = ClassSession::where('owner_id', $teacher->id)
+                ->where('session_type', 'main')
+                ->whereDate('starts_at', Carbon::today(config('app.timezone')))
                 ->where('status', '!=', 'cancelled')
                 ->orderByDesc('starts_at')
                 ->first();
@@ -124,7 +133,8 @@ class DashboardController extends Controller
                 ->get()
                 ->keyBy('student_id');
 
-            $absents = Student::whereNotNull('enrolled_at')
+            $absents = Student::active()->whereNotNull('enrolled_at')
+                ->when($activeSession->auditoire_id, fn ($q) => $q->where('auditoire_id', $activeSession->auditoire_id))
                 ->whereNotIn('id', $confirmedStudentIds)
                 ->orderBy('last_name')
                 ->get()
@@ -148,14 +158,17 @@ class DashboardController extends Controller
     }
 
     /**
-     * Archive des séances passées (Section 4.1).
+     * Archive des séances passées du titulaire (Section 4.1).
      */
-    public function archive(): View
+    public function archive(Request $request): View
     {
-        $sessions = ClassSession::withCount([
-            'attendances as confirmed_count' => fn ($q) => $q->where('status', 'confirmed'),
-            'attendances as pending_count' => fn ($q) => $q->where('status', 'pending'),
-        ])
+        $teacher = $request->user();
+        $sessions = ClassSession::where('owner_id', $teacher->id)
+            ->where('session_type', 'main')
+            ->withCount([
+                'attendances as confirmed_count' => fn ($q) => $q->where('status', 'confirmed'),
+                'attendances as pending_count' => fn ($q) => $q->where('status', 'pending'),
+            ])
             ->orderByDesc('starts_at')
             ->paginate(15);
 
@@ -167,8 +180,13 @@ class DashboardController extends Controller
     /**
      * Fiche d'appel d'une séance archivée avec modifications possibles (Section 4.1).
      */
-    public function archiveShow(ClassSession $session): View
+    public function archiveShow(ClassSession $session, Request $request): View
     {
+        $teacher = $request->user();
+        if (! $session->isOwnedBy($teacher) || $session->session_type !== 'main') {
+            abort(403, 'Accès non autorisé à cette séance.');
+        }
+
         $attendances = Attendance::with(['student.user', 'addedByUser'])
             ->where('class_session_id', $session->id)
             ->orderByDesc('arrived_at')
@@ -180,7 +198,8 @@ class DashboardController extends Controller
             ->get()
             ->keyBy('student_id');
 
-        $absents = Student::whereNotNull('enrolled_at')
+        $absents = Student::active()->whereNotNull('enrolled_at')
+            ->when($session->auditoire_id, fn ($q) => $q->where('auditoire_id', $session->auditoire_id))
             ->whereNotIn('id', $confirmedStudentIds)
             ->orderBy('last_name')
             ->get()
@@ -208,8 +227,16 @@ class DashboardController extends Controller
     {
         $this->syncStudents();
 
-        $totalStudentsCount = Student::count();
-        $leaderboard = $this->statsService->getLeaderboard();
+        $auditoireId = $request->query('auditoire_id');
+        $auditoireId = ($auditoireId !== null && $auditoireId !== '') ? (int) $auditoireId : null;
+
+        $studentQuery = Student::query()->active();
+        if ($auditoireId !== null) {
+            $studentQuery->where('auditoire_id', $auditoireId);
+        }
+        $totalStudentsCount = $studentQuery->count();
+
+        $leaderboard = $this->statsService->getLeaderboard(auditoireId: $auditoireId);
         $perPage = 15;
         $page = LengthAwarePaginator::resolveCurrentPage();
         $paginatedLeaderboard = new LengthAwarePaginator(
@@ -223,9 +250,15 @@ class DashboardController extends Controller
             ],
         );
 
+        $auditoires = Auditoire::orderBy('code')->get();
+        $quarantinedCount = StudentQuarantine::where('status', 'quarantined')->count();
+
         return view('teacher.students.index', [
             'leaderboard' => $paginatedLeaderboard,
             'totalStudentsCount' => $totalStudentsCount,
+            'auditoires' => $auditoires,
+            'selectedAuditoireId' => $auditoireId,
+            'quarantinedCount' => $quarantinedCount,
         ]);
     }
 
@@ -240,10 +273,11 @@ class DashboardController extends Controller
             Student::firstOrCreate(
                 ['user_id' => $orphan->id],
                 [
+                    'auditoire_id' => $orphan->auditoire_id,
                     'last_name' => $orphan->last_name,
                     'middle_name' => $orphan->middle_name,
                     'first_name' => $orphan->first_name,
-                    'name_key' => \App\Services\NameNormalizer::generateKey($orphan->last_name, $orphan->middle_name, $orphan->first_name),
+                    'name_key' => NameNormalizer::generateKey($orphan->last_name, $orphan->middle_name, $orphan->first_name),
                     'enrolled_at' => $orphan->created_at ?? now(),
                 ]
             );

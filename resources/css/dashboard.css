@@ -194,14 +194,14 @@
 
 .info-box-text {
     display: block;
-    font-size: 0.8rem;
+    font-size: 0.76rem;
     font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: .03em;
+    letter-spacing: 0;
     color: var(--bs-secondary-color, #6c757d);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: normal;
+    line-height: 1.15;
+    word-break: break-word;
 }
 
 .info-box-number {

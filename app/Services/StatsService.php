@@ -13,20 +13,34 @@ use Illuminate\Support\Collection;
  */
 class StatsService
 {
+    public function __construct(
+        protected ?WeAdminCacheService $cacheService = null
+    ) {
+        $this->cacheService ??= app(WeAdminCacheService::class);
+    }
+
     /**
      * Récupère les séances terminées éligibles pour les statistiques (RM-13).
      *
      * @return Collection<int, ClassSession>
      */
-    public function getTerminatedSessions(?Course $course = null): Collection
+    public function getTerminatedSessions(?Course $course = null, ?int $auditoireId = null): Collection
     {
         $query = ClassSession::query()
             ->where('status', '!=', 'cancelled')
             ->whereNotNull('closed_at')
+            ->where(function ($q) {
+                $q->whereNull('session_type')
+                    ->orWhere('session_type', 'main');
+            })
             ->orderBy('starts_at');
 
         if ($course) {
             $query->where('course_id', $course->id);
+        }
+
+        if ($auditoireId !== null) {
+            $query->where('auditoire_id', $auditoireId);
         }
 
         return $query->get();
@@ -53,7 +67,7 @@ class StatsService
         ?Collection $terminatedSessions = null,
         bool $includeHistory = true
     ): array {
-        $sessions = $terminatedSessions ?? $this->getTerminatedSessions();
+        $sessions = $terminatedSessions ?? $this->getTerminatedSessions(auditoireId: $student->auditoire_id);
 
         // Une absence n'est comptée que pour les séances postérieures à l'inscription (RM-19 / D5)
         $enrolledAt = $student->enrolled_at;
@@ -79,16 +93,25 @@ class StatsService
         $history = [];
 
         foreach ($sessions as $session) {
-            // Si l'étudiant n'était pas encore inscrit à cette séance, elle ne lui est pas comptabilisée
-            if ($enrolledAt !== null && $session->starts_at->lessThan($enrolledAt->copy()->subHours(4))) {
+            if ($session->auditoire_id && $student->auditoire_id && (int) $session->auditoire_id !== (int) $student->auditoire_id) {
                 continue;
             }
 
-            if ($enrolledAt === null && ! $confirmedAttendances->has($session->id)) {
-                continue;
+            $hasConfirmedAttendance = $confirmedAttendances->has($session->id);
+            $hasJustification = $justifications->has($session->id);
+
+            // Si l'étudiant a une présence confirmée ou une justification enregistrée pour cette séance,
+            // elle lui est TOUJOURS comptabilisée même si la date d'inscription enrolled_at est postérieure.
+            if (! $hasConfirmedAttendance && ! $hasJustification) {
+                if ($enrolledAt !== null && $session->starts_at->lessThan($enrolledAt->copy()->subHours(4))) {
+                    continue;
+                }
+                if ($enrolledAt === null) {
+                    continue;
+                }
             }
 
-            if ($confirmedAttendances->has($session->id)) {
+            if ($hasConfirmedAttendance) {
                 $att = $confirmedAttendances->get($session->id);
                 $score = (float) $att->score;
                 $totalScore += $score;
@@ -176,29 +199,38 @@ class StatsService
      *
      * @return Collection<int, array{student: Student, stats: array}>
      */
-    public function getLeaderboard(): Collection
+    public function getLeaderboard(?Course $course = null, ?int $auditoireId = null): Collection
     {
-        $terminatedSessions = $this->getTerminatedSessions();
-        $sessionIds = $terminatedSessions->modelKeys();
+        return $this->cacheService->rememberLeaderboard($course?->id, $auditoireId, function () use ($course, $auditoireId): Collection {
+            $terminatedSessions = $this->getTerminatedSessions($course, $auditoireId);
+            $sessionIds = $terminatedSessions->modelKeys();
 
-        $rows = collect();
+            $rows = collect();
 
-        Student::query()
-            ->select(['id', 'user_id', 'last_name', 'middle_name', 'first_name', 'name_key', 'enrolled_at'])
-            ->with([
-                'attendances' => fn ($query) => $query
-                    ->select(['id', 'student_id', 'class_session_id', 'score'])
-                    ->where('status', 'confirmed')
-                    ->whereIn('class_session_id', $sessionIds),
-                'absenceJustifications' => fn ($query) => $query
-                    ->select(['id', 'student_id', 'class_session_id', 'score'])
-                    ->where('status', 'justified')
-                    ->whereIn('class_session_id', $sessionIds),
-            ])
-            ->chunkById(100, function ($students) use ($terminatedSessions, $rows): void {
+            $studentQuery = Student::query()
+                ->active()
+                ->select(['id', 'user_id', 'auditoire_id', 'last_name', 'middle_name', 'first_name', 'name_key', 'enrolled_at'])
+                ->with([
+                    'auditoire',
+                    'attendances' => fn ($query) => $query
+                        ->select(['id', 'student_id', 'class_session_id', 'score'])
+                        ->where('status', 'confirmed')
+                        ->whereIn('class_session_id', $sessionIds),
+                    'absenceJustifications' => fn ($query) => $query
+                        ->select(['id', 'student_id', 'class_session_id', 'score'])
+                        ->where('status', 'justified')
+                        ->whereIn('class_session_id', $sessionIds),
+                ]);
+
+            if ($auditoireId !== null) {
+                $studentQuery->where('auditoire_id', $auditoireId);
+            }
+
+            $studentQuery->chunkById(100, function ($students) use ($terminatedSessions, $rows): void {
                 foreach ($students as $student) {
                     $stats = $this->getStudentStats($student, $terminatedSessions, includeHistory: false);
-                    $student->unsetRelations();
+                    $student->unsetRelation('attendances');
+                    $student->unsetRelation('absenceJustifications');
 
                     $rows->push([
                         'student' => $student,
@@ -207,20 +239,21 @@ class StatsService
                 }
             });
 
-        // RM-14 : Tri rigoureux
-        return $rows->sort(function ($a, $b) {
-            // 1. Taux décroissant
-            if ($a['stats']['attendance_rate'] !== $b['stats']['attendance_rate']) {
-                return $b['stats']['attendance_rate'] <=> $a['stats']['attendance_rate'];
-            }
-            // 2. Moyenne décroissante
-            if ($a['stats']['average_score'] !== $b['stats']['average_score']) {
-                return $b['stats']['average_score'] <=> $a['stats']['average_score'];
-            }
+            // RM-14 : Tri rigoureux
+            return $rows->sort(function ($a, $b) {
+                // 1. Taux décroissant
+                if ($a['stats']['attendance_rate'] !== $b['stats']['attendance_rate']) {
+                    return $b['stats']['attendance_rate'] <=> $a['stats']['attendance_rate'];
+                }
+                // 2. Moyenne décroissante
+                if ($a['stats']['average_score'] !== $b['stats']['average_score']) {
+                    return $b['stats']['average_score'] <=> $a['stats']['average_score'];
+                }
 
-            // 3. Nom croissant
-            return strcasecmp($a['student']->name_key, $b['student']->name_key);
-        })->values();
+                // 3. Nom croissant
+                return strcasecmp($a['student']->name_key, $b['student']->name_key);
+            })->values();
+        });
     }
 
     /**

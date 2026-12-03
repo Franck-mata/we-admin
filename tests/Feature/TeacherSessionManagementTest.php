@@ -21,7 +21,10 @@ class TeacherSessionManagementTest extends TestCase
             'must_change_password' => false,
         ]);
         $student = Student::factory()->create();
-        $session = ClassSession::factory()->closed()->create();
+        $session = ClassSession::factory()->closed()->create([
+            'created_by' => $teacher->id,
+            'owner_id' => $teacher->id,
+        ]);
         $attendance = Attendance::create([
             'class_session_id' => $session->id,
             'student_id' => $student->id,
@@ -60,7 +63,10 @@ class TeacherSessionManagementTest extends TestCase
         $teacher = User::factory()->teacher()->create([
             'must_change_password' => false,
         ]);
-        $session = ClassSession::factory()->open()->create();
+        $session = ClassSession::factory()->open()->create([
+            'created_by' => $teacher->id,
+            'owner_id' => $teacher->id,
+        ]);
 
         $response = $this->actingAs($teacher)
             ->from(route('teacher.sessions.index'))
@@ -82,6 +88,8 @@ class TeacherSessionManagementTest extends TestCase
             'ends_at' => now()->subDay()->addHours(4),
             'status' => 'open',
             'closed_at' => null,
+            'created_by' => $teacher->id,
+            'owner_id' => $teacher->id,
         ]);
 
         $response = $this->actingAs($teacher)

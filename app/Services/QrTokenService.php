@@ -68,8 +68,8 @@ class QrTokenService
         $tokenSlotInt = (int) $tokenSlot;
         $currentSlot = (int) floor($time / $ttl);
 
-        // Jeton venant du futur
-        if ($tokenSlotInt > $currentSlot) {
+        // Tolérance anti-dérive d'horloge de 1 slot dans le futur
+        if ($tokenSlotInt > ($currentSlot + 1)) {
             return ['valid' => false, 'code' => 'QR_INVALID', 'slot' => $tokenSlotInt];
         }
 
@@ -82,7 +82,7 @@ class QrTokenService
             return ['valid' => false, 'code' => 'QR_INVALID', 'slot' => $tokenSlotInt];
         }
 
-        // Vérification du délai d'expiration (avec tolérance des slots de grâce RM-07)
+        // Vérification du délai d'expiration (avec tolérance réseau et slots de grâce)
         if ($tokenSlotInt < ($currentSlot - $graceSlots)) {
             return ['valid' => false, 'code' => 'QR_EXPIRED', 'slot' => $tokenSlotInt];
         }
@@ -91,6 +91,29 @@ class QrTokenService
             'valid' => true,
             'code' => null,
             'slot' => $tokenSlotInt,
+        ];
+    }
+
+    /**
+     * Décode les métadonnées de base d'un jeton QR sans valider la signature HMAC.
+     *
+     * @return array{session_id: int, slot: int}|null
+     */
+    public function decodePayload(string $token): ?array
+    {
+        $decoded = $this->base64UrlDecode($token);
+        if ($decoded === null) {
+            return null;
+        }
+
+        $parts = explode(':', $decoded);
+        if (count($parts) !== 3) {
+            return null;
+        }
+
+        return [
+            'session_id' => (int) $parts[0],
+            'slot' => (int) $parts[1],
         ];
     }
 

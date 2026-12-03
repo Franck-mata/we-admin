@@ -32,6 +32,7 @@ class StudentApiController extends Controller
             'lat' => ['nullable', 'numeric'],
             'lng' => ['nullable', 'numeric'],
             'accuracy' => ['nullable', 'numeric'],
+            'device_fingerprint' => ['nullable', 'string', 'max:64'],
         ]);
 
         $user = $request->user();
@@ -39,6 +40,12 @@ class StudentApiController extends Controller
         $lat = $request->filled('lat') ? (float) $request->input('lat') : null;
         $lng = $request->filled('lng') ? (float) $request->input('lng') : null;
         $accuracy = $request->filled('accuracy') ? (float) $request->input('accuracy') : null;
+        $deviceFingerprint = $request->input('device_fingerprint');
+
+        // Si l'empreinte n'a pas été fournie par le client, on génère un fallback basé sur l'IP et le User-Agent
+        if (empty($deviceFingerprint)) {
+            $deviceFingerprint = hash('sha256', $request->ip().'|'.$request->userAgent());
+        }
 
         try {
             $attendance = $this->attendanceService->recordStudentScan(
@@ -46,7 +53,8 @@ class StudentApiController extends Controller
                 token: $token,
                 lat: $lat,
                 lng: $lng,
-                accuracy: $accuracy
+                accuracy: $accuracy,
+                deviceFingerprint: $deviceFingerprint
             );
 
             return response()->json([
@@ -64,6 +72,7 @@ class StudentApiController extends Controller
             $code = $e->getMessage();
             $messages = [
                 'FORBIDDEN_ROLE' => 'Seuls les comptes étudiants peuvent valider leur présence par scan.',
+                'AUDITOIRE_MISMATCH' => 'Cette séance appartient à un autre auditoire / promotion. Vous ne pouvez scanner que les séances de votre promotion.',
                 'SESSION_CLOSED' => 'Aucune séance n\'est actuellement ouverte pour les scans.',
                 'QR_INVALID' => 'Code QR invalide ou falsifié. Veuillez scanner le QR officiel projeté en salle.',
                 'QR_EXPIRED' => 'Ce code QR a expiré (durée de 15 secondes). Scannez le nouveau code à l\'écran.',
@@ -71,6 +80,7 @@ class StudentApiController extends Controller
                 'LOW_ACCURACY' => 'Signal GPS trop faible. Déplacez-vous près d\'une fenêtre et réessayez.',
                 'OUT_OF_ZONE' => 'Vous semblez hors du campus de l\'ISIPA Shaumba. Rapprochez-vous et réessayez.',
                 'ALREADY_SCANNED' => 'Vous avez déjà validé votre présence pour cette séance.',
+                'DEVICE_ALREADY_USED' => 'Ce téléphone a déjà été utilisé pour valider la présence d\'un autre étudiant pour cette séance. Chaque étudiant doit scanner avec son propre appareil.',
                 'LATE_THRESHOLD_EXCEEDED' => 'Le délai limite d\'arrivée pour cette séance est dépassé.',
             ];
 

@@ -22,17 +22,18 @@ class SessionStateService
     /**
      * Recherche la séance actuellement active (open) pour un cours donné (RM-11).
      */
-    public function getActiveSession(?Course $course = null): ?ClassSession
+    public function getActiveSession(?Course $course = null, ?User $owner = null, ?string $sessionType = null, ?int $auditoireId = null): ?ClassSession
     {
-        return $this->getActiveOpenSession($course);
+        return $this->getActiveOpenSession($course, $owner, $sessionType, $auditoireId);
     }
 
     /**
      * Alias de recherche de la séance active ouverte.
+     * Permet le filtrage strict par propriétaire (owner_id), par type de séance et par auditoire.
      */
-    public function getActiveOpenSession(?Course $course = null): ?ClassSession
+    public function getActiveOpenSession(?Course $course = null, ?User $owner = null, ?string $sessionType = null, ?int $auditoireId = null): ?ClassSession
     {
-        $now = Carbon::now();
+        $now = Carbon::now(config('app.timezone'));
 
         $query = ClassSession::query();
 
@@ -40,10 +41,23 @@ class SessionStateService
             $query->where('course_id', $course->id);
         }
 
-        // Seules les séances non annulées et non clôturées manuellement
+        if ($owner) {
+            $query->where('owner_id', $owner->id);
+        }
+
+        if ($sessionType !== null) {
+            $query->where('session_type', $sessionType);
+        }
+
+        if ($auditoireId !== null) {
+            $query->where('auditoire_id', $auditoireId);
+        }
+
+        // Seules les séances non annulées et non clôturées manuellement.
+        // Tolérance de dérive temporelle de 10 minutes sur opens_at pour éviter tout blocage lié au décalage d'horloge.
         $candidates = $query->where('status', '!=', 'cancelled')
             ->whereNull('closed_at')
-            ->where('opens_at', '<=', $now)
+            ->where('opens_at', '<=', $now->copy()->addMinutes(10))
             ->where('ends_at', '>', $now)
             ->get();
 
@@ -65,7 +79,12 @@ class SessionStateService
         Course $course,
         User $teacher,
         Carbon|\DateTimeInterface|null $startsAt = null,
-        Carbon|\DateTimeInterface|null $endsAt = null
+        Carbon|\DateTimeInterface|null $endsAt = null,
+        string $sessionType = 'main',
+        ?float $lat = null,
+        ?float $lng = null,
+        ?float $radiusM = null,
+        ?int $auditoireId = null
     ): ClassSession {
         $now = Carbon::now();
         $opensAt = $now->copy();
@@ -76,16 +95,23 @@ class SessionStateService
         // Par défaut, durée officielle du cours de 4 heures (ex: 8h-12h)
         $endsAt = $endsAt ? Carbon::instance($endsAt) : $startsAt->copy()->addHours(4);
 
-        $this->ensureNoOverlappingOpenSession($course, $opensAt, $endsAt);
+        $this->ensureNoOverlappingOpenSession($course, $opensAt, $endsAt, $teacher, $sessionType);
 
         return ClassSession::create([
             'course_id' => $course->id,
+            'auditoire_id' => $auditoireId ?? $course->auditoire_id,
+            'owner_id' => $teacher->id,
+            'owner_role' => $teacher->role ?? 'teacher',
+            'session_type' => $sessionType,
             'opens_at' => $opensAt,
             'starts_at' => $startsAt,
             'ends_at' => $endsAt,
             'status' => 'open',
             'closed_at' => null,
             'qr_secret' => Str::random(64),
+            'lat' => $lat,
+            'lng' => $lng,
+            'radius_m' => $radiusM,
             'created_by' => $teacher->id,
         ]);
     }
@@ -100,7 +126,8 @@ class SessionStateService
         User $teacher,
         Carbon|\DateTimeInterface $opensAt,
         Carbon|\DateTimeInterface $startsAt,
-        Carbon|\DateTimeInterface $endsAt
+        Carbon|\DateTimeInterface $endsAt,
+        ?int $auditoireId = null
     ): ClassSession {
         $opensAt = Carbon::instance($opensAt);
         $startsAt = Carbon::instance($startsAt);
@@ -118,10 +145,14 @@ class SessionStateService
             ]);
         }
 
-        $this->ensureNoOverlappingOpenSession($course, $opensAt, $endsAt);
+        $this->ensureNoOverlappingOpenSession($course, $opensAt, $endsAt, $teacher, 'main');
 
         return ClassSession::create([
             'course_id' => $course->id,
+            'auditoire_id' => $auditoireId ?? $course->auditoire_id,
+            'owner_id' => $teacher->id,
+            'owner_role' => $teacher->role ?? 'teacher',
+            'session_type' => 'main',
             'opens_at' => $opensAt,
             'starts_at' => $startsAt,
             'ends_at' => $endsAt,
@@ -141,6 +172,8 @@ class SessionStateService
             'status' => 'closed',
             'closed_at' => Carbon::now(),
         ]);
+
+        app(WeAdminCacheService::class)->invalidateLeaderboard();
     }
 
     /**
@@ -152,26 +185,39 @@ class SessionStateService
             'status' => 'cancelled',
             'closed_at' => Carbon::now(),
         ]);
+
+        app(WeAdminCacheService::class)->invalidateLeaderboard();
     }
 
     /**
-     * Vérifie l'absence de chevauchement avec une autre séance ouverte (RM-11).
+     * Vérifie l'absence de chevauchement avec une autre séance ouverte du même type et propriétaire (RM-11).
      *
      * @throws ValidationException
      */
-    protected function ensureNoOverlappingOpenSession(Course $course, Carbon|\DateTimeInterface $opensAt, Carbon|\DateTimeInterface $endsAt): void
-    {
-        $overlapping = ClassSession::where('course_id', $course->id)
+    protected function ensureNoOverlappingOpenSession(
+        Course $course,
+        Carbon|\DateTimeInterface $opensAt,
+        Carbon|\DateTimeInterface $endsAt,
+        ?User $owner = null,
+        string $sessionType = 'main'
+    ): void {
+        $query = ClassSession::where('course_id', $course->id)
+            ->where('session_type', $sessionType)
             ->where('status', '!=', 'cancelled')
-            ->whereNull('closed_at')
-            ->where(function ($query) use ($opensAt, $endsAt): void {
-                $query->whereBetween('opens_at', [$opensAt, $endsAt])
-                    ->orWhereBetween('ends_at', [$opensAt, $endsAt])
-                    ->orWhere(function ($q) use ($opensAt, $endsAt): void {
-                        $q->where('opens_at', '<=', $opensAt)
-                            ->where('ends_at', '>=', $endsAt);
-                    });
-            })
+            ->whereNull('closed_at');
+
+        if ($owner) {
+            $query->where('owner_id', $owner->id);
+        }
+
+        $overlapping = $query->where(function ($query) use ($opensAt, $endsAt): void {
+            $query->whereBetween('opens_at', [$opensAt, $endsAt])
+                ->orWhereBetween('ends_at', [$opensAt, $endsAt])
+                ->orWhere(function ($q) use ($opensAt, $endsAt): void {
+                    $q->where('opens_at', '<=', $opensAt)
+                        ->where('ends_at', '>=', $endsAt);
+                });
+        })
             ->exists();
 
         if ($overlapping) {

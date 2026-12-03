@@ -1,30 +1,8 @@
-@extends('layouts.app')
+﻿@extends('layouts.app')
 
 @section('title', 'Historique des séances - CP - WeAdmin')
 @section('page-title', 'Historique des séances')
 
-@section('sidebar-menu')
-    <li class="nav-item">
-        <a href="{{ route('cp.dashboard') }}" class="nav-link">
-            <i class="bi bi-speedometer2"></i> Tableau de bord
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('cp.qr') }}" class="nav-link">
-            <i class="bi bi-qr-code"></i> Projection QR Code
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('cp.today') }}" class="nav-link">
-            <i class="bi bi-list-check"></i> Scans d'aujourd'hui
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('cp.archive') }}" class="nav-link active">
-            <i class="bi bi-archive"></i> Historique des séances
-        </a>
-    </li>
-@endsection
 
 @section('content')
 <div class="card shadow-sm border-0">

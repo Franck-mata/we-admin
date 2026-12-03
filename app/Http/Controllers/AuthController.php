@@ -4,9 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
+use App\Models\Auditoire;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\NameNormalizer;
+use App\Services\StudentQuarantineService;
+use App\Services\WeAdminCacheService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -45,7 +48,11 @@ class AuthController extends Controller
      */
     public function showRegisterForm(): View
     {
-        return view('auth.register');
+        $auditoires = Auditoire::where('is_active', true)->orderBy('code')->get();
+
+        return view('auth.register', [
+            'auditoires' => $auditoires,
+        ]);
     }
 
     /**
@@ -53,13 +60,44 @@ class AuthController extends Controller
      */
     public function register(RegisterRequest $request): RedirectResponse
     {
-        $user = DB::transaction(function () use ($request): User {
+        $duplicateDetected = false;
+
+        $user = DB::transaction(function () use ($request, &$duplicateDetected): User {
+            $lastName = (string) $request->input('last_name');
+            $middleName = $request->input('middle_name') ? (string) $request->input('middle_name') : null;
+            $firstName = (string) $request->input('first_name');
+
+            $nameKey = NameNormalizer::generateKey($lastName, $middleName, $firstName);
+            $sortedKey = NameNormalizer::generateSortedKey($lastName, $middleName, $firstName);
+
+            $auditoireId = $request->input('auditoire_id')
+                ?? Auditoire::where('code', 'AP2A')->value('id');
+
+            // 1. Recherche d'une fiche orpheline (sans compte user_id) ou d'un compte actif homologue
+            $matchingStudents = Student::active()
+                ->when($auditoireId, fn ($q) => $q->where('auditoire_id', $auditoireId))
+                ->where(function ($q) use ($nameKey, $sortedKey): void {
+                    $q->where('name_key', $nameKey);
+                    if ($sortedKey !== '') {
+                        $q->orWhere('sorted_name_key', $sortedKey);
+                    }
+                })
+                ->orderBy('id')
+                ->get();
+
+            $orphanStudent = $matchingStudents->firstWhere('user_id', null);
+            $existingAccountStudent = $matchingStudents->first(fn (Student $s) => $s->user_id !== null);
+
+            $email = mb_strtolower((string) $request->input('email'), 'UTF-8');
+
+            // Création du nouvel utilisateur (sans jamais écraser un compte existant tiers)
             $user = User::create([
                 'role' => 'student',
-                'last_name' => $request->input('last_name'),
-                'middle_name' => $request->input('middle_name'),
-                'first_name' => $request->input('first_name'),
-                'email' => mb_strtolower((string) $request->input('email'), 'UTF-8'),
+                'auditoire_id' => $auditoireId,
+                'last_name' => $lastName,
+                'middle_name' => $middleName,
+                'first_name' => $firstName,
+                'email' => $email,
                 'password' => Hash::make((string) $request->input('password')),
                 'email_verified_at' => now(),
                 'is_active' => true,
@@ -67,21 +105,55 @@ class AuthController extends Controller
                 'profile_confirmed_at' => now(),
             ]);
 
-            Student::create([
-                'user_id' => $user->id,
-                'last_name' => $user->last_name,
-                'middle_name' => $user->middle_name,
-                'first_name' => $user->first_name,
-                'name_key' => NameNormalizer::generateKey($user->last_name, $user->middle_name, $user->first_name),
-                'enrolled_at' => now(),
-            ]);
+            if ($orphanStudent) {
+                $orphanStudent->update([
+                    'user_id' => $user->id,
+                    'auditoire_id' => $auditoireId,
+                    'last_name' => $user->last_name,
+                    'middle_name' => $user->middle_name,
+                    'first_name' => $user->first_name,
+                    'name_key' => $nameKey,
+                    'sorted_name_key' => $sortedKey,
+                    'enrolled_at' => $orphanStudent->enrolled_at ?? now(),
+                ]);
+            } else {
+                $newStudent = Student::create([
+                    'user_id' => $user->id,
+                    'auditoire_id' => $auditoireId,
+                    'last_name' => $user->last_name,
+                    'middle_name' => $user->middle_name,
+                    'first_name' => $user->first_name,
+                    'name_key' => $nameKey,
+                    'sorted_name_key' => $sortedKey,
+                    'enrolled_at' => now(),
+                ]);
+
+                // Si un compte étudiant homologue existe déjà dans le même auditoire, placer le doublon en quarantaine
+                if ($existingAccountStudent) {
+                    $duplicateDetected = true;
+                    $reason = $existingAccountStudent->name_key === $nameKey ? 'exact_name_key' : 'swapped_tokens';
+                    app(StudentQuarantineService::class)->quarantineStudent(
+                        student: $newStudent,
+                        actor: $user,
+                        reason: $reason,
+                        matchedStudent: $existingAccountStudent,
+                        notes: "Doublon potentiel détecté automatiquement à l'inscription avec {$existingAccountStudent->full_name} (ID #{$existingAccountStudent->id})."
+                    );
+                }
+            }
 
             return $user;
         });
 
+        app(WeAdminCacheService::class)->invalidateLeaderboard();
+
         Auth::login($user);
 
-        return redirect()->route('student.dashboard')->with('status', 'Votre compte a été créé et activé avec succès. Bienvenue sur WeAdmin !');
+        $flash = $duplicateDetected
+            ? 'Votre compte a été créé, mais un homonyme existait déjà dans cet auditoire. Votre fiche a été placée en vérification auprès du titulaire pour éviter tout doublon.'
+            : 'Votre compte a été activé avec succès. Bienvenue sur WeAdmin !';
+
+        return redirect()->route('student.dashboard')->with('status', $flash);
     }
 
     /**

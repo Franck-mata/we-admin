@@ -49,8 +49,8 @@ class GeoService
             ];
         }
 
-        // 2. Rejette si précision insuffisante (défaut réaliste 150m pour les bâtiments fermés)
-        $maxAccuracy = (float) ($settings->geo_max_accuracy_m ?? 150.0);
+        // 2. Rejette si précision insuffisante (défaut tolérant à 250m pour les bâtiments fermés)
+        $maxAccuracy = (float) ($settings->geo_max_accuracy_m ?? 250.0);
         if ($accuracy > $maxAccuracy) {
             return [
                 'allowed' => false,

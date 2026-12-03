@@ -1,79 +1,8 @@
-@extends('layouts.app')
+﻿@extends('layouts.app')
 
 @section('title', 'Mon Profil - WeAdmin')
 @section('page-title', 'Mon Profil Utilisateur')
 
-@section('sidebar-menu')
-    @if(Auth::user()->isTeacher())
-        <li class="nav-item">
-            <a href="{{ route('teacher.dashboard') }}" class="nav-link">
-                <i class="bi bi-speedometer2"></i> <span>Tableau de bord</span>
-            </a>
-        </li>
-        <li class="nav-item">
-            <a href="{{ route('teacher.today') }}" class="nav-link">
-                <i class="bi bi-calendar-check"></i> <span>Appel d'aujourd'hui</span>
-            </a>
-        </li>
-        <li class="nav-item">
-            <a href="{{ route('teacher.sessions.index') }}" class="nav-link">
-                <i class="bi bi-clock-history"></i> <span>Séances</span>
-            </a>
-        </li>
-        <li class="nav-item">
-            <a href="{{ route('teacher.students.index') }}" class="nav-link">
-                <i class="bi bi-mortarboard-fill"></i> <span>Liste des étudiants</span>
-            </a>
-        </li>
-        <li class="nav-item">
-            <a href="{{ route('teacher.cp-accounts.index') }}" class="nav-link">
-                <i class="bi bi-people-fill"></i> <span>Comptes CP / CPA</span>
-            </a>
-        </li>
-        <li class="nav-item">
-            <a href="{{ route('teacher.settings.edit') }}" class="nav-link">
-                <i class="bi bi-gear-fill"></i> <span>Réglages du cours</span>
-            </a>
-        </li>
-        <li class="nav-item">
-            <a href="{{ route('teacher.exports.index') }}" class="nav-link">
-                <i class="bi bi-file-earmark-spreadsheet-fill"></i> <span>Exports</span>
-            </a>
-        </li>
-    @elseif(Auth::user()->isCpOrCpa())
-        <li class="nav-item">
-            <a href="{{ route('cp.dashboard') }}" class="nav-link">
-                <i class="bi bi-speedometer2"></i> <span>Tableau de bord</span>
-            </a>
-        </li>
-        <li class="nav-item">
-            <a href="{{ route('cp.qr') }}" class="nav-link">
-                <i class="bi bi-qr-code"></i> <span>Projection QR Code</span>
-            </a>
-        </li>
-        <li class="nav-item">
-            <a href="{{ route('cp.today') }}" class="nav-link">
-                <i class="bi bi-list-check"></i> <span>Scans d'aujourd'hui</span>
-            </a>
-        </li>
-    @else
-        <li class="nav-item">
-            <a href="{{ route('student.dashboard') }}" class="nav-link">
-                <i class="bi bi-speedometer2"></i> <span>Mon tableau de bord</span>
-            </a>
-        </li>
-        <li class="nav-item">
-            <a href="{{ route('student.scan') }}" class="nav-link">
-                <i class="bi bi-qr-code-scan"></i> <span>Scanner le QR Code</span>
-            </a>
-        </li>
-        <li class="nav-item">
-            <a href="{{ route('student.history') }}" class="nav-link">
-                <i class="bi bi-clock-history"></i> <span>Historique de présence</span>
-            </a>
-        </li>
-    @endif
-@endsection
 
 @section('content')
 <div class="row g-4">

@@ -6,6 +6,7 @@ use App\Models\AbsenceJustification;
 use App\Models\Attendance;
 use App\Models\AttendanceAudit;
 use App\Models\ClassSession;
+use App\Models\CourseSetting;
 use App\Models\Student;
 use App\Models\User;
 use Carbon\Carbon;
@@ -34,17 +35,34 @@ class AttendanceService
         string $token,
         ?float $lat,
         ?float $lng,
-        ?float $accuracy
+        ?float $accuracy,
+        ?string $deviceFingerprint = null
     ): Attendance {
-        // 1. Contrôle du rôle étudiant
-        if ($studentUser->role !== 'student') {
+        // 1. Contrôle du rôle étudiant / CP / CPA
+        if (! in_array($studentUser->role, ['student', 'cp', 'cpa'], true)) {
             throw new DomainException('FORBIDDEN_ROLE');
         }
 
-        // 2. Recherche de la séance activement ouverte
-        $session = $this->sessionStateService->getActiveOpenSession();
+        // 2. Recherche de la séance : décodage du sessionId dans le jeton signé
+        $session = null;
+        $decoded = $this->qrTokenService->decodePayload($token);
+        if ($decoded && ! empty($decoded['session_id'])) {
+            $session = ClassSession::find($decoded['session_id']);
+        }
+        if (! $session || ! $session->isOpen()) {
+            $session = $this->sessionStateService->getActiveOpenSession();
+        }
+
         if (! $session) {
             throw new DomainException('SESSION_CLOSED');
+        }
+
+        // 2b. Contrôle strict de l'auditoire (Point 5 : multi-auditoires)
+        $studentAuditoireId = $studentUser->auditoire_id;
+        $sessionAuditoireId = $session->auditoire_id ?? $session->course?->auditoire_id;
+
+        if ($studentAuditoireId && $sessionAuditoireId && (int) $studentAuditoireId !== (int) $sessionAuditoireId) {
+            throw new DomainException('AUDITOIRE_MISMATCH');
         }
 
         // 3. Contrôle du jeton signé et validité dans le temps
@@ -54,7 +72,27 @@ class AttendanceService
         }
 
         // 4. Contrôle GPS (Haversine, précision, rayon)
-        $geoCheck = $this->geoService->check($lat, $lng, $accuracy, $session->course->settings);
+        // Si la séance a sa propre position GPS capturée par le CP ou le titulaire, on l'utilise prioritairement
+        $defaultSettings = CourseSetting::first() ?? new CourseSetting([
+            'geo_lat' => -4.3267,
+            'geo_lng' => 15.3022,
+            'geo_radius_m' => 350,
+            'geo_max_accuracy_m' => 250,
+            'qr_ttl_seconds' => 15,
+            'qr_grace_slots' => 1,
+        ]);
+        $baseSettings = $session->course->settings ?? $defaultSettings;
+
+        if ($session->lat !== null && $session->lng !== null) {
+            $courseSettings = clone $baseSettings;
+            $courseSettings->geo_lat = $session->lat;
+            $courseSettings->geo_lng = $session->lng;
+            $courseSettings->geo_radius_m = max(150, (int) ($session->radius_m ?? $baseSettings->geo_radius_m ?? 150));
+            $geoCheck = $this->geoService->check($lat, $lng, $accuracy, $courseSettings);
+        } else {
+            $geoCheck = $this->geoService->check($lat, $lng, $accuracy, $baseSettings);
+        }
+
         if (! $geoCheck['allowed']) {
             throw new DomainException($geoCheck['code'] ?? 'OUT_OF_ZONE');
         }
@@ -63,6 +101,7 @@ class AttendanceService
         $student = Student::firstOrCreate(
             ['user_id' => $studentUser->id],
             [
+                'auditoire_id' => $studentUser->auditoire_id ?? $session->auditoire_id,
                 'last_name' => $studentUser->last_name,
                 'middle_name' => $studentUser->middle_name,
                 'first_name' => $studentUser->first_name,
@@ -73,7 +112,11 @@ class AttendanceService
             ]
         );
 
-        // 6. Contrôle anti-doublon (RM-08)
+        if ($studentUser->auditoire_id && ! $student->auditoire_id) {
+            $student->update(['auditoire_id' => $studentUser->auditoire_id]);
+        }
+
+        // 6. Contrôle anti-doublon d'étudiant (RM-08)
         $alreadyScanned = Attendance::where('class_session_id', $session->id)
             ->where('student_id', $student->id)
             ->exists();
@@ -82,11 +125,24 @@ class AttendanceService
             throw new DomainException('ALREADY_SCANNED');
         }
 
+        // 6b. Contrôle anti-fraude par appareil : empêche qu'un même téléphone scanne pour un autre étudiant
+        if (! empty($deviceFingerprint)) {
+            $deviceAlreadyUsed = Attendance::where('class_session_id', $session->id)
+                ->where('device_fingerprint', $deviceFingerprint)
+                ->where('student_id', '!=', $student->id)
+                ->whereIn('status', ['pending', 'confirmed'])
+                ->exists();
+
+            if ($deviceAlreadyUsed) {
+                throw new DomainException('DEVICE_ALREADY_USED');
+            }
+        }
+
         // 7. Calcul de la cote selon l'heure du serveur
         $now = Carbon::now(config('app.timezone'));
         $grading = $this->gradingService->calculate($session, $now);
 
-        return DB::transaction(function () use ($session, $student, $studentUser, $now, $grading, $lat, $lng, $accuracy, $geoCheck) {
+        return DB::transaction(function () use ($session, $student, $studentUser, $now, $grading, $lat, $lng, $accuracy, $geoCheck, $deviceFingerprint) {
             $attendance = Attendance::create([
                 'class_session_id' => $session->id,
                 'student_id' => $student->id,
@@ -100,6 +156,7 @@ class AttendanceService
                 'lng' => $lng,
                 'accuracy_m' => $accuracy,
                 'distance_m' => $geoCheck['distance_m'],
+                'device_fingerprint' => $deviceFingerprint,
             ]);
 
             AttendanceAudit::create([
@@ -183,7 +240,9 @@ class AttendanceService
         ClassSession $session,
         Student $student,
         User $teacher,
-        ?string $note = null
+        ?string $note = null,
+        ?float $customScore = null,
+        ?Carbon $arrivalTime = null
     ): Attendance {
         $existing = Attendance::where('class_session_id', $session->id)
             ->where('student_id', $student->id)
@@ -194,23 +253,27 @@ class AttendanceService
         }
 
         $now = Carbon::now(config('app.timezone'));
+        $effectiveTime = $arrivalTime ?? $now;
         // Si l'ajout intervient avant le début officiel, on borne à starts_at (10/10)
-        $effectiveTime = $now->lessThan($session->starts_at) ? $session->starts_at : $now;
+        if ($effectiveTime->lessThan($session->starts_at)) {
+            $effectiveTime = $session->starts_at;
+        }
         if ($effectiveTime->greaterThanOrEqualTo($session->ends_at)) {
             $effectiveTime = $session->ends_at->copy()->subMinute();
         }
 
         $grading = $this->gradingService->calculate($session, $effectiveTime);
+        $finalScore = $customScore !== null ? round(max(0.0, min(10.0, $customScore)), 1) : $grading['score'];
 
-        return DB::transaction(function () use ($session, $student, $teacher, $now, $grading, $note) {
+        return DB::transaction(function () use ($session, $student, $teacher, $now, $effectiveTime, $grading, $finalScore, $note) {
             $attendance = Attendance::create([
                 'class_session_id' => $session->id,
                 'student_id' => $student->id,
-                'arrived_at' => $now,
+                'arrived_at' => $effectiveTime,
                 'source' => 'teacher_manual',
                 'added_by_user_id' => $teacher->id,
                 'status' => 'confirmed',
-                'score' => $grading['score'],
+                'score' => $finalScore,
                 'minutes_late' => $grading['minutes_late'],
                 'validated_by' => $teacher->id,
                 'validated_at' => $now,
@@ -238,6 +301,8 @@ class AttendanceService
                 'created_at' => $now,
             ]);
 
+            app(WeAdminCacheService::class)->invalidateLeaderboard();
+
             return $attendance;
         });
     }
@@ -248,7 +313,9 @@ class AttendanceService
     public function recordCpManual(
         ClassSession $session,
         Student $student,
-        User $cp
+        User $cp,
+        ?float $customScore = null,
+        ?Carbon $arrivalTime = null
     ): Attendance {
         $existing = Attendance::where('class_session_id', $session->id)
             ->where('student_id', $student->id)
@@ -259,17 +326,19 @@ class AttendanceService
         }
 
         $now = Carbon::now(config('app.timezone'));
-        $grading = $this->gradingService->calculate($session, $now);
+        $effectiveTime = $arrivalTime ?? $now;
+        $grading = $this->gradingService->calculate($session, $effectiveTime);
+        $finalScore = $customScore !== null ? round(max(0.0, min(10.0, $customScore)), 1) : $grading['score'];
 
-        return DB::transaction(function () use ($session, $student, $cp, $now, $grading) {
+        return DB::transaction(function () use ($session, $student, $cp, $now, $effectiveTime, $grading, $finalScore) {
             $attendance = Attendance::create([
                 'class_session_id' => $session->id,
                 'student_id' => $student->id,
-                'arrived_at' => $now,
+                'arrived_at' => $effectiveTime,
                 'source' => 'cp_manual',
                 'added_by_user_id' => $cp->id,
                 'status' => 'pending',
-                'score' => $grading['score'],
+                'score' => $finalScore,
                 'minutes_late' => $grading['minutes_late'],
             ]);
 
@@ -325,6 +394,8 @@ class AttendanceService
                 'created_at' => $now,
             ]);
 
+            app(WeAdminCacheService::class)->invalidateLeaderboard();
+
             return $attendance;
         });
     }
@@ -354,6 +425,8 @@ class AttendanceService
                 'new_status' => 'cancelled',
                 'created_at' => $now,
             ]);
+
+            app(WeAdminCacheService::class)->invalidateLeaderboard();
 
             return $attendance;
         });

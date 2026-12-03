@@ -45,4 +45,21 @@ class NameNormalizer
 
         return implode(' ', $parts);
     }
+
+    /**
+     * Génère une clé de tokens triés alphabétiquement et dédoublonnés
+     * afin de détecter les doublons avec inversion d'ordre (ex: "KABILA JEAN" vs "JEAN KABILA").
+     */
+    public static function generateSortedKey(?string $lastName, ?string $middleName, ?string $firstName): string
+    {
+        $full = self::generateKey($lastName, $middleName, $firstName);
+        if ($full === '') {
+            return '';
+        }
+
+        $tokens = array_values(array_unique(array_filter(explode(' ', $full), fn (string $t): bool => $t !== '')));
+        sort($tokens, SORT_STRING);
+
+        return implode(' ', $tokens);
+    }
 }

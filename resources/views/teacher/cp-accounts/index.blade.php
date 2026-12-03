@@ -3,18 +3,6 @@
 @section('title', 'Gestion des comptes CP / CPA')
 @section('page-title', 'Comptes CP, CPA & Inscriptions')
 
-@section('sidebar-menu')
-    <li class="nav-item">
-        <a href="{{ route('teacher.dashboard') }}" class="nav-link">
-            <i class="bi bi-speedometer2"></i> Tableau de bord
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('teacher.cp-accounts.index') }}" class="nav-link active">
-            <i class="bi bi-people-fill"></i> Comptes CP / CPA
-        </a>
-    </li>
-@endsection
 
 @section('content')
 <div class="row">
@@ -40,6 +28,44 @@
                             <option value="cpa" {{ old('role') === 'cpa' ? 'selected' : '' }}>Chef de Promotion Adjoint (CPA)</option>
                         </select>
                         @error('role')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <!-- Auditoire (Point 5) -->
+                    <div class="mb-3">
+                        <label for="auditoire_id" class="form-label fw-semibold">Auditoire rattaché <span class="text-danger">*</span></label>
+                        <select class="form-select @error('auditoire_id') is-invalid @enderror" id="auditoire_id" name="auditoire_id" required>
+                            @foreach($auditoires as $aud)
+                                <option value="{{ $aud->id }}" {{ old('auditoire_id', $aud->code === 'AP2A' ? $aud->id : '') == $aud->id ? 'selected' : '' }}>
+                                    {{ $aud->code }} — {{ $aud->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <!-- Cours principal associé (Point 5) -->
+                    <div class="mb-3">
+                        <label for="course_id" class="form-label fw-semibold">Cours principal existant</label>
+                        <select class="form-select @error('course_id') is-invalid @enderror" id="course_id" name="course_id">
+                            <option value="">-- Sélectionner un cours ou en créer un ci-dessous --</option>
+                            @foreach($courses as $c)
+                                <option value="{{ $c->id }}" {{ old('course_id') == $c->id ? 'selected' : '' }}>
+                                    {{ $c->title }} ({{ $c->auditoire?->code ?? $c->promotion }})
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="main_course_title" class="form-label fw-semibold">Ou créer un nouveau cours principal (optionnel)</label>
+                        <input type="text"
+                               class="form-control @error('main_course_title') is-invalid @enderror"
+                               id="main_course_title"
+                               name="main_course_title"
+                               value="{{ old('main_course_title') }}"
+                               placeholder="Ex : Programmation Web P1A">
+                        @error('main_course_title')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
                     </div>
@@ -137,6 +163,7 @@
                         <thead class="table-light">
                             <tr>
                                 <th>Rôle</th>
+                                <th>Auditoire</th>
                                 <th>Identité</th>
                                 <th>E-mail</th>
                                 <th>État</th>
@@ -149,6 +176,11 @@
                                     <td>
                                         <span class="badge {{ $account->role === 'cp' ? 'bg-primary' : 'bg-info' }}">
                                             {{ strtoupper($account->role) }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-secondary">
+                                            {{ $account->auditoire->code ?? 'AP2A' }}
                                         </span>
                                     </td>
                                     <td>
@@ -167,6 +199,10 @@
                                     </td>
                                     <td class="text-end">
                                         <div class="btn-group btn-group-sm">
+                                            <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#editCpModal{{ $account->id }}" title="Modifier ce responsable">
+                                                <i class="bi bi-pencil"></i>
+                                            </button>
+
                                             <form method="POST" action="{{ route('teacher.cp-accounts.toggle', $account) }}" class="d-inline">
                                                 @csrf
                                                 @method('PATCH')
@@ -179,6 +215,69 @@
                                             <button type="button" class="btn btn-outline-warning btn-sm" data-bs-toggle="modal" data-bs-target="#resetModal{{ $account->id }}" title="Nouveau mot de passe provisoire">
                                                 <i class="bi bi-key"></i>
                                             </button>
+
+                                            <form method="POST" action="{{ route('teacher.cp-accounts.destroy', $account) }}" class="d-inline" onsubmit="return confirm('Supprimer ou retirer les droits de ce compte CP/CPA ?');">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="btn btn-outline-danger btn-sm" title="Supprimer / Révoquer">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            </form>
+                                        </div>
+
+                                        <!-- Modal Édition CP/CPA -->
+                                        <div class="modal fade text-start" id="editCpModal{{ $account->id }}" tabindex="-1" aria-hidden="true">
+                                            <div class="modal-dialog">
+                                                <form method="POST" action="{{ route('teacher.cp-accounts.update', $account) }}">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <div class="modal-content">
+                                                        <div class="modal-header">
+                                                            <h5 class="modal-title fw-bold">Modifier le compte {{ strtoupper($account->role) }}</h5>
+                                                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                                                        </div>
+                                                        <div class="modal-body">
+                                                            <div class="row g-2 mb-3">
+                                                                <div class="col-6">
+                                                                    <label class="form-label small fw-bold">Rôle</label>
+                                                                    <select name="role" class="form-select" required>
+                                                                        <option value="cp" @selected($account->role === 'cp')>CP</option>
+                                                                        <option value="cpa" @selected($account->role === 'cpa')>CPA</option>
+                                                                    </select>
+                                                                </div>
+                                                                <div class="col-6">
+                                                                    <label class="form-label small fw-bold">Auditoire</label>
+                                                                    <select name="auditoire_id" class="form-select" required>
+                                                                        @foreach($auditoires as $aud)
+                                                                            <option value="{{ $aud->id }}" @selected($account->auditoire_id === $aud->id)>{{ $aud->code }}</option>
+                                                                        @endforeach
+                                                                    </select>
+                                                                </div>
+                                                            </div>
+                                                            <div class="mb-2">
+                                                                <label class="form-label small fw-bold">Nom</label>
+                                                                <input type="text" name="last_name" class="form-control" value="{{ $account->last_name }}" required>
+                                                            </div>
+                                                            <div class="mb-2">
+                                                                <label class="form-label small fw-bold">Postnom</label>
+                                                                <input type="text" name="middle_name" class="form-control" value="{{ $account->middle_name }}">
+                                                            </div>
+                                                            <div class="mb-2">
+                                                                <label class="form-label small fw-bold">Prénom</label>
+                                                                <input type="text" name="first_name" class="form-control" value="{{ $account->first_name }}" required>
+                                                            </div>
+                                                            <div class="mb-2">
+                                                                <label class="form-label small fw-bold">E-mail</label>
+                                                                <input type="email" name="email" class="form-control" value="{{ $account->email }}" required>
+                                                            </div>
+                                                        </div>
+                                                        <div class="modal-footer">
+                                                            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Annuler</button>
+                                                            <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
+                                                        </div>
+                                                    </div>
+                                                </form>
+                                            </div>
                                         </div>
 
                                         <!-- Modal Réinitialisation -->

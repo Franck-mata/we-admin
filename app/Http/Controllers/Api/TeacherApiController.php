@@ -7,12 +7,14 @@ use App\Models\AbsenceJustification;
 use App\Models\Attendance;
 use App\Models\AttendanceAudit;
 use App\Models\ClassSession;
+use App\Models\Course;
 use App\Models\Student;
 use App\Services\AttendanceService;
 use App\Services\NameNormalizer;
 use App\Services\SessionStateService;
 use App\Services\StatsService;
 use App\Services\StudentSearchService;
+use App\Services\WeAdminCacheService;
 use Carbon\Carbon;
 use DomainException;
 use Illuminate\Http\JsonResponse;
@@ -31,10 +33,14 @@ class TeacherApiController extends Controller
      */
     public function todayAttendances(Request $request): JsonResponse
     {
-        $session = $this->sessionStateService->getActiveOpenSession();
+        $teacher = $request->user();
+        $course = Course::where('teacher_id', $teacher->id)->first() ?? Course::first();
+        $session = $this->sessionStateService->getActiveOpenSession($course, $teacher, 'main');
         if (! $session) {
-            // Recherche la dernière séance du jour si aucune n'est open
-            $session = ClassSession::whereDate('starts_at', Carbon::today(config('app.timezone')))
+            // Recherche la dernière séance du jour du titulaire si aucune n'est open
+            $session = ClassSession::where('owner_id', $teacher->id)
+                ->where('session_type', 'main')
+                ->whereDate('starts_at', Carbon::today(config('app.timezone')))
                 ->orderByDesc('starts_at')
                 ->first();
         }
@@ -125,7 +131,21 @@ class TeacherApiController extends Controller
      */
     public function bulkConfirm(Request $request): JsonResponse
     {
-        $session = $this->sessionStateService->getActiveOpenSession();
+        $teacher = $request->user();
+        $session = null;
+
+        if ($request->filled('session_id')) {
+            $session = ClassSession::find($request->input('session_id'));
+            if ($session && (! $session->isOwnedBy($teacher) || $session->session_type !== 'main')) {
+                return response()->json(['success' => false, 'message' => 'Accès non autorisé à cette séance.'], 403);
+            }
+        }
+
+        if (! $session) {
+            $course = Course::where('teacher_id', $teacher->id)->first() ?? Course::first();
+            $session = $this->sessionStateService->getActiveOpenSession($course, $teacher, 'main');
+        }
+
         if (! $session) {
             return response()->json(['success' => false, 'message' => 'Aucune séance active.'], 400);
         }
@@ -153,37 +173,76 @@ class TeacherApiController extends Controller
     public function manualAttendance(Request $request): JsonResponse
     {
         $request->validate([
+            'session_id' => ['nullable', 'exists:class_sessions,id'],
             'last_name' => ['required', 'string', 'max:100'],
             'middle_name' => ['nullable', 'string', 'max:100'],
             'first_name' => ['required', 'string', 'max:100'],
+            'score' => ['nullable', 'numeric', 'between:0,10'],
             'note' => ['nullable', 'string', 'max:255'],
+            'arrived_at' => ['nullable', 'date_format:H:i'],
         ]);
 
-        $session = $this->sessionStateService->getActiveOpenSession();
+        $session = null;
+        if ($request->filled('session_id')) {
+            $session = ClassSession::find($request->input('session_id'));
+        }
         if (! $session) {
-            return response()->json(['success' => false, 'message' => 'Aucune séance n\'est active pour un ajout manuel.'], 400);
+            $teacher = $request->user();
+            $course = Course::where('teacher_id', $teacher->id)->first() ?? Course::first();
+            $session = $this->sessionStateService->getActiveOpenSession($course, $teacher, 'main');
         }
 
-        $nameKey = NameNormalizer::normalize(
-            trim($request->input('last_name').' '.$request->input('middle_name').' '.$request->input('first_name'))
-        );
+        if (! $session) {
+            return response()->json(['success' => false, 'message' => 'Aucune séance active ou spécifiée pour un ajout manuel.'], 400);
+        }
 
-        $student = Student::firstOrCreate(
-            ['name_key' => $nameKey],
-            [
-                'last_name' => trim($request->input('last_name')),
-                'middle_name' => $request->filled('middle_name') ? trim($request->input('middle_name')) : null,
-                'first_name' => trim($request->input('first_name')),
+        if (! $session->isOwnedBy($request->user()) || $session->session_type !== 'main') {
+            return response()->json(['success' => false, 'message' => 'Accès non autorisé à cette séance.'], 403);
+        }
+
+        $lastName = trim((string) $request->input('last_name'));
+        $middleName = $request->filled('middle_name') ? trim((string) $request->input('middle_name')) : null;
+        $firstName = trim((string) $request->input('first_name'));
+        $nameKey = NameNormalizer::generateKey($lastName, $middleName, $firstName);
+        $sortedKey = NameNormalizer::generateSortedKey($lastName, $middleName, $firstName);
+
+        $student = Student::active()
+            ->when($session->auditoire_id, fn ($q) => $q->where('auditoire_id', $session->auditoire_id))
+            ->where(function ($q) use ($nameKey, $sortedKey): void {
+                $q->where('name_key', $nameKey);
+                if ($sortedKey !== '') {
+                    $q->orWhere('sorted_name_key', $sortedKey);
+                }
+            })
+            ->first();
+
+        if (! $student) {
+            $student = Student::create([
+                'auditoire_id' => $session->auditoire_id,
+                'last_name' => $lastName,
+                'middle_name' => $middleName,
+                'first_name' => $firstName,
+                'name_key' => $nameKey,
+                'sorted_name_key' => $sortedKey,
                 'created_by_user_id' => $request->user()->id,
-            ]
-        );
+            ]);
+        }
 
         try {
+            $customScore = $request->filled('score') ? (float) $request->input('score') : null;
+            $arrivalTime = null;
+            if ($request->filled('arrived_at')) {
+                $timeParts = explode(':', (string) $request->input('arrived_at'));
+                $arrivalTime = $session->starts_at->copy()->setTime((int) $timeParts[0], (int) $timeParts[1], 0);
+            }
+
             $attendance = $this->attendanceService->recordTeacherManual(
                 session: $session,
                 student: $student,
                 teacher: $request->user(),
-                note: $request->input('note')
+                note: $request->input('note'),
+                customScore: $customScore,
+                arrivalTime: $arrivalTime
             );
 
             return response()->json([
@@ -208,8 +267,12 @@ class TeacherApiController extends Controller
     /**
      * Liste des absents d'une séance (Section 4.1 & RM-19).
      */
-    public function sessionAbsents(ClassSession $session): JsonResponse
+    public function sessionAbsents(ClassSession $session, Request $request): JsonResponse
     {
+        if (! $session->isOwnedBy($request->user()) || $session->session_type !== 'main') {
+            return response()->json(['success' => false, 'message' => 'Accès non autorisé à cette séance.'], 403);
+        }
+
         $confirmedStudentIds = Attendance::where('class_session_id', $session->id)
             ->where('status', 'confirmed')
             ->pluck('student_id');
@@ -218,8 +281,10 @@ class TeacherApiController extends Controller
             ->get()
             ->keyBy('student_id');
 
-        // Étudiants inscrits avant la fin de la séance
-        $absents = Student::whereNotNull('enrolled_at')
+        // Étudiants inscrits avant la fin de la séance (isolés sur l'auditoire et hors quarantaine)
+        $absents = Student::active()
+            ->whereNotNull('enrolled_at')
+            ->when($session->auditoire_id, fn ($q) => $q->where('auditoire_id', $session->auditoire_id))
             ->whereNotIn('id', $confirmedStudentIds)
             ->orderBy('last_name')
             ->get()
@@ -244,6 +309,10 @@ class TeacherApiController extends Controller
      */
     public function justifyAbsence(Request $request, ClassSession $session, Student $student): JsonResponse
     {
+        if (! $session->isOwnedBy($request->user()) || $session->session_type !== 'main') {
+            return response()->json(['success' => false, 'message' => 'Accès non autorisé à cette séance.'], 403);
+        }
+
         $request->validate([
             'reason' => ['required', 'string', 'max:500'],
             'score' => ['nullable', 'numeric', 'between:0,10'],
@@ -283,6 +352,8 @@ class TeacherApiController extends Controller
             'created_at' => now(),
         ]);
 
+        app(WeAdminCacheService::class)->invalidateLeaderboard();
+
         return response()->json([
             'success' => true,
             'message' => 'Absence justifiée avec succès.',
@@ -292,6 +363,10 @@ class TeacherApiController extends Controller
 
     public function reviewAbsenceAlert(Request $request, ClassSession $session, Student $student): JsonResponse
     {
+        if (! $session->isOwnedBy($request->user()) || $session->session_type !== 'main') {
+            return response()->json(['success' => false, 'message' => 'Accès non autorisé à cette séance.'], 403);
+        }
+
         $validated = $request->validate([
             'decision' => ['required', 'in:justified,rejected'],
             'score' => ['nullable', 'numeric', 'between:0,10', 'exclude_unless:decision,justified'],
@@ -340,6 +415,8 @@ class TeacherApiController extends Controller
             'created_at' => now(),
         ]);
 
+        app(WeAdminCacheService::class)->invalidateLeaderboard();
+
         return response()->json([
             'success' => true,
             'message' => $decision === 'justified' ? 'Absence justifiée.' : 'Alerte refusée.',
@@ -353,6 +430,10 @@ class TeacherApiController extends Controller
      */
     public function removeJustification(Request $request, ClassSession $session, Student $student): JsonResponse
     {
+        if (! $session->isOwnedBy($request->user()) || $session->session_type !== 'main') {
+            return response()->json(['success' => false, 'message' => 'Accès non autorisé à cette séance.'], 403);
+        }
+
         AbsenceJustification::where('class_session_id', $session->id)
             ->where('student_id', $student->id)
             ->delete();
@@ -367,6 +448,8 @@ class TeacherApiController extends Controller
             'new_status' => 'unjustified',
             'created_at' => now(),
         ]);
+
+        app(WeAdminCacheService::class)->invalidateLeaderboard();
 
         return response()->json([
             'success' => true,

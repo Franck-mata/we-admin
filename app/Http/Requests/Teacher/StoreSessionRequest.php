@@ -17,9 +17,13 @@ class StoreSessionRequest extends FormRequest
         return [
             'action' => ['required', 'in:open_now,schedule'],
             'course_id' => ['required', 'exists:courses,id'],
+            'auditoire_id' => ['nullable', 'exists:auditoires,id'],
             'starts_at' => ['required', 'date'],
             'ends_at' => ['required', 'date', 'after:starts_at'],
             'opens_at' => ['nullable', 'date', 'before_or_equal:starts_at'],
+            'lat' => ['nullable', 'numeric'],
+            'lng' => ['nullable', 'numeric'],
+            'radius_m' => ['nullable', 'numeric', 'min:10', 'max:1000'],
         ];
     }
 

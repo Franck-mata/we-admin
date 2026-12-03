@@ -3,43 +3,6 @@
 @section('title', 'Centre des exports - WeAdmin')
 @section('page-title', 'Exports PDF et Excel')
 
-@section('sidebar-menu')
-    <li class="nav-item">
-        <a href="{{ route('teacher.dashboard') }}" class="nav-link">
-            <i class="bi bi-speedometer2"></i> Tableau de bord
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('teacher.today') }}" class="nav-link">
-            <i class="bi bi-calendar-check"></i> Appel d'aujourd'hui
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('teacher.sessions.index') }}" class="nav-link">
-            <i class="bi bi-clock-history"></i> Séances
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('teacher.students.index') }}" class="nav-link">
-            <i class="bi bi-mortarboard-fill"></i> Liste des étudiants
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('teacher.cp-accounts.index') }}" class="nav-link">
-            <i class="bi bi-people-fill"></i> Comptes CP / CPA
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('teacher.settings.edit') }}" class="nav-link">
-            <i class="bi bi-gear-fill"></i> Réglages du cours
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('teacher.exports.index') }}" class="nav-link active">
-            <i class="bi bi-file-earmark-spreadsheet-fill"></i> Exports
-        </a>
-    </li>
-@endsection
 
 @section('content')
 <!-- Avertissement si présences pending subsistent (Section 4.4) -->
@@ -107,9 +70,12 @@
                     </select>
                 </div>
 
-                <div class="d-flex gap-2 mt-4">
+                <div class="d-flex flex-wrap gap-2 mt-4">
                     <button type="button" id="btn-session-excel" class="btn btn-outline-success flex-fill">
-                        <i class="bi bi-file-earmark-excel me-1"></i> Excel de la séance
+                        <i class="bi bi-file-earmark-excel me-1"></i> Excel
+                    </button>
+                    <button type="button" id="btn-session-word" class="btn btn-outline-info flex-fill">
+                        <i class="bi bi-file-earmark-word me-1"></i> Word
                     </button>
                     <button type="button" id="btn-session-pdf" class="btn btn-outline-danger flex-fill">
                         <i class="bi bi-file-earmark-pdf me-1"></i> Fiche PDF
@@ -126,6 +92,7 @@
 document.addEventListener('DOMContentLoaded', function () {
     const selector = document.getElementById('session-selector');
     const btnExcel = document.getElementById('btn-session-excel');
+    const btnWord = document.getElementById('btn-session-word');
     const btnPdf = document.getElementById('btn-session-pdf');
 
     if (!selector || selector.options.length === 0) return;
@@ -134,6 +101,13 @@ document.addEventListener('DOMContentLoaded', function () {
         const id = selector.value;
         window.location.href = `/teacher/exports/sessions/${id}/excel`;
     });
+
+    if (btnWord) {
+        btnWord.addEventListener('click', function () {
+            const id = selector.value;
+            window.location.href = `/teacher/exports/sessions/${id}/word`;
+        });
+    }
 
     btnPdf.addEventListener('click', function () {
         const id = selector.value;

@@ -1,0 +1,907 @@
+[
+  {
+    "full_name": "AGANZE MUDERHWA DAVID",
+    "email": "aganze.muderhwadavid@students.isipa.ac.cd",
+    "password": "Isipa2026"
+  },
+  {
+    "full_name": "AHAMA LIMBENGA DIVIN",
+    "email": "ahama.limbengadivin@students.isipa.ac.cd",
+    "password": "Isipa2026"
+  },
+  {
+    "full_name": "AMBALU EGBUNDA BASTIN",
+    "email": "ambalu.egbundabastin@students.isipa.ac.cd",
+    "password": "Isipa2026"
+  },
+  {
+    "full_name": "AMBEYAKA NDJEKA PAULINE",
+    "email": "ambeyaka.ndjekapauline@students.isipa.ac.cd",
+    "password": "Isipa2026"
+  },
+  {
+    "full_name": "APOPAGAME NEMELE DAN",
+    "email": "apopagame.nemeledan@students.isipa.ac.cd",
+    "password": "Isipa2026"
+  },
+  {
+    "full_name": "ARUBU MATAMBA Moise",
+    "email": "arubu.matambamoise@students.isipa.ac.cd",
+    "password": "Isipa2026"
+  },
+  {
+    "full_name": "ASSUKA NDANDA Ange",
+    "email": "assuka.ndandaange@students.isipa.ac.cd",
+    "password": "Isipa2026"
+  },
+  {
+    "full_name": "ATIA SALEH Jose",
+    "email": "atia.salehjose@students.isipa.ac.cd",
+    "password": "Isipa2026"
+  },
+  {
+    "full_name": "AU MAMENGA FRANCIS",
+    "email": "au.mamengafrancis@students.isipa.ac.cd",
+    "password": "Isipa2027"
+  },
+  {
+    "full_name": "BAHO OVAL Borel",
+    "email": "baho.ovalborel@students.isipa.ac.cd",
+    "password": "Isipa2028"
+  },
+  {
+    "full_name": "BAKUBAMA NTADILA CHANCELVIE",
+    "email": "bakubama.ntadilachancelvie@students.isipa.ac.cd",
+    "password": "Isipa2029"
+  },
+  {
+    "full_name": "BANEKE DALE Bonheur",
+    "email": "baneke.dalebonheur@students.isipa.ac.cd",
+    "password": "Isipa2030"
+  },
+  {
+    "full_name": "BANKETE NTIMA Love",
+    "email": "bankete.ntimalove@students.isipa.ac.cd",
+    "password": "Isipa2031"
+  },
+  {
+    "full_name": "BELILO BEKOTIOKO GRACE",
+    "email": "belilo.bekotiokograce@students.isipa.ac.cd",
+    "password": "Isipa2032"
+  },
+  {
+    "full_name": "BEYA BEYA Emmanuel",
+    "email": "beya.beyaemmanuel@students.isipa.ac.cd",
+    "password": "Isipa2033"
+  },
+  {
+    "full_name": "BIJANU BIJANU Bernard",
+    "email": "bijanu.bijanubernard@students.isipa.ac.cd",
+    "password": "Isipa2034"
+  },
+  {
+    "full_name": "BILUMBU MAKIESE ALLEGRESSE",
+    "email": "bilumbu.makieseallegresse@students.isipa.ac.cd",
+    "password": "Isipa2035"
+  },
+  {
+    "full_name": "BOKULA TSHIMENGA MIRALDI",
+    "email": "bokula.tshimengamiraldi@students.isipa.ac.cd",
+    "password": "Isipa2036"
+  },
+  {
+    "full_name": "BOLENGE APUSU Beni",
+    "email": "bolenge.apusubeni@students.isipa.ac.cd",
+    "password": "Isipa2037"
+  },
+  {
+    "full_name": "BOTONDO KAPAYA MECHACK",
+    "email": "botondo.kapayamechack@students.isipa.ac.cd",
+    "password": "Isipa2038"
+  },
+  {
+    "full_name": "BUNDU KUMBU ROSEMY",
+    "email": "bundu.kumburosemy@students.isipa.ac.cd",
+    "password": "Isipa2039"
+  },
+  {
+    "full_name": "BUTEKA MOSHA Wivine",
+    "email": "buteka.moshawivine@students.isipa.ac.cd",
+    "password": "Isipa2040"
+  },
+  {
+    "full_name": "BWASA NZITA Vergaut",
+    "email": "bwasa.nzitavergaut@students.isipa.ac.cd",
+    "password": "Isipa2041"
+  },
+  {
+    "full_name": "BWEKENA NZILA JONATHAN",
+    "email": "bwekena.nzilajonathan@students.isipa.ac.cd",
+    "password": "Isipa2042"
+  },
+  {
+    "full_name": "BYAKUSAKA OLIVE PRINCESSE",
+    "email": "byakusaka.oliveprincesse@students.isipa.ac.cd",
+    "password": "Isipa2043"
+  },
+  {
+    "full_name": "DIALUNGANA DIAKIESE Merveille",
+    "email": "dialungana.diakiesemerveille@students.isipa.ac.cd",
+    "password": "Isipa2044"
+  },
+  {
+    "full_name": "DIT-NZAU NZAMBA Chaid",
+    "email": "dit-nzau.nzambachaid@students.isipa.ac.cd",
+    "password": "Isipa2045"
+  },
+  {
+    "full_name": "DITUTU LUABEYA DIDIER",
+    "email": "ditutu.luabeyadidier@students.isipa.ac.cd",
+    "password": "Isipa2046"
+  },
+  {
+    "full_name": "DJAMBA AVAKI Eunice",
+    "email": "djamba.avakieunice@students.isipa.ac.cd",
+    "password": "Isipa2047"
+  },
+  {
+    "full_name": "EDJO LOKAS Hope",
+    "email": "edjo.lokashope@students.isipa.ac.cd",
+    "password": "Isipa2048"
+  },
+  {
+    "full_name": "GBENGOMBE YANZO GODELIVE",
+    "email": "gbengombe.yanzogodelive@students.isipa.ac.cd",
+    "password": "Isipa2049"
+  },
+  {
+    "full_name": "GESOMBO SANGATE Dominique",
+    "email": "gesombo.sangatedominique@students.isipa.ac.cd",
+    "password": "Isipa2050"
+  },
+  {
+    "full_name": "GOVINE LUMOMBO ALIMETI",
+    "email": "govine.lumomboalimeti@students.isipa.ac.cd",
+    "password": "Isipa2051"
+  },
+  {
+    "full_name": "GWEMA MUANDA Sclaver",
+    "email": "gwema.muandasclaver@students.isipa.ac.cd",
+    "password": "Isipa2052"
+  },
+  {
+    "full_name": "IKAMBE DIEMADE THERESE",
+    "email": "ikambe.diemadetherese@students.isipa.ac.cd",
+    "password": "Isipa2053"
+  },
+  {
+    "full_name": "IKUMA BOKOLE Frederic",
+    "email": "ikuma.bokolefrederic@students.isipa.ac.cd",
+    "password": "Isipa2054"
+  },
+  {
+    "full_name": "ILEKANA BOULU Kelly",
+    "email": "ilekana.boulukelly@students.isipa.ac.cd",
+    "password": "Isipa2055"
+  },
+  {
+    "full_name": "KABAMBA NTSHIEKA Isaac",
+    "email": "kabamba.ntshiekaisaac@students.isipa.ac.cd",
+    "password": "Isipa2056"
+  },
+  {
+    "full_name": "KABATANCI NKUNGULA RAMAZANI",
+    "email": "kabatanci.nkungularamazani@students.isipa.ac.cd",
+    "password": "Isipa2057"
+  },
+  {
+    "full_name": "KABELA KAY Chantal",
+    "email": "kabela.kaychantal@students.isipa.ac.cd",
+    "password": "Isipa2058"
+  },
+  {
+    "full_name": "KADIMA WANYANGE Joseph",
+    "email": "kadima.wanyangejoseph@students.isipa.ac.cd",
+    "password": "Isipa2059"
+  },
+  {
+    "full_name": "KALALA MUAMBA RINX",
+    "email": "kalala.muambarinx@students.isipa.ac.cd",
+    "password": "Isipa2060"
+  },
+  {
+    "full_name": "KALALA CILOLO DAVID",
+    "email": "kalala.cilolodavid@students.isipa.ac.cd",
+    "password": "Isipa2061"
+  },
+  {
+    "full_name": "KALAMBAY MAWULA Henock",
+    "email": "kalambay.mawulahenock@students.isipa.ac.cd",
+    "password": "Isipa2062"
+  },
+  {
+    "full_name": "KALEMBA SEMBE Dell",
+    "email": "kalemba.sembedell@students.isipa.ac.cd",
+    "password": "Isipa2063"
+  },
+  {
+    "full_name": "KALOMA SURUBE Emmanuel",
+    "email": "kaloma.surubeemmanuel@students.isipa.ac.cd",
+    "password": "Isipa2064"
+  },
+  {
+    "full_name": "KALONDA ORNELLA ORNELLA",
+    "email": "kalonda.ornellaornella@students.isipa.ac.cd",
+    "password": "Isipa2065"
+  },
+  {
+    "full_name": "KAMBA KAMBA John",
+    "email": "kamba.kambajohn@students.isipa.ac.cd",
+    "password": "Isipa2066"
+  },
+  {
+    "full_name": "KAMBALE KIRERETO Joslin",
+    "email": "kambale.kireretojoslin@students.isipa.ac.cd",
+    "password": "Isipa2067"
+  },
+  {
+    "full_name": "KAMBAMBA NGUNZA NATHAN",
+    "email": "kambamba.ngunzanathan@students.isipa.ac.cd",
+    "password": "Isipa2068"
+  },
+  {
+    "full_name": "KAMBAMBA BIAKA Isaac",
+    "email": "kambamba.biakaisaac@students.isipa.ac.cd",
+    "password": "Isipa2069"
+  },
+  {
+    "full_name": "KAMBE MI-MANZEL Agabus",
+    "email": "kambe.mi-manzelagabus@students.isipa.ac.cd",
+    "password": "Isipa2070"
+  },
+  {
+    "full_name": "KAMWIZIKU DANIEL DANIEL",
+    "email": "kamwiziku.danieldaniel@students.isipa.ac.cd",
+    "password": "Isipa2071"
+  },
+  {
+    "full_name": "KANZENGENESI YALA Hussein",
+    "email": "kanzengenesi.yalahussein@students.isipa.ac.cd",
+    "password": "Isipa2072"
+  },
+  {
+    "full_name": "KASANJI YOMBU JOEL",
+    "email": "kasanji.yombujoel@students.isipa.ac.cd",
+    "password": "Isipa2073"
+  },
+  {
+    "full_name": "KASENGA KALAMBAYI CLAUDE",
+    "email": "kasenga.kalambayiclaude@students.isipa.ac.cd",
+    "password": "Isipa2074"
+  },
+  {
+    "full_name": "KASEYA TSHAKULOMBA",
+    "email": "Christopherkaseya.tshakulombachristopher@students.isipa.ac.cd",
+    "password": "Isipa2075"
+  },
+  {
+    "full_name": "KASHINGI KABALA Miriam",
+    "email": "kashingi.kabalamiriam@students.isipa.ac.cd",
+    "password": "Isipa2076"
+  },
+  {
+    "full_name": "KASIKILA KYAMONA JEANNOT",
+    "email": "kasikila.kyamonajeannot@students.isipa.ac.cd",
+    "password": "Isipa2077"
+  },
+  {
+    "full_name": "KASONGO YENGA YENGA",
+    "email": "EMMANUELkasongo.yengayengaemmanuel@students.isipa.ac.cd",
+    "password": "Isipa2078"
+  },
+  {
+    "full_name": "KATSO KALIMIDHU Cyril",
+    "email": "katso.kalimidhucyril@students.isipa.ac.cd",
+    "password": "Isipa2079"
+  },
+  {
+    "full_name": "KHONDE MAVINGA BERTY",
+    "email": "khonde.mavingaberty@students.isipa.ac.cd",
+    "password": "Isipa2080"
+  },
+  {
+    "full_name": "KINI NZITA Glody",
+    "email": "kini.nzitaglody@students.isipa.ac.cd",
+    "password": "Isipa2082"
+  },
+  {
+    "full_name": "KINKELA DIAYIKUA Claparede",
+    "email": "kinkela.diayikuaclaparede@students.isipa.ac.cd",
+    "password": "Isipa2083"
+  },
+  {
+    "full_name": "KIZUMINDE MUPATA Stephanie",
+    "email": "kizuminde.mupatastephanie@students.isipa.ac.cd",
+    "password": "Isipa2084"
+  },
+  {
+    "full_name": "KOGENGBA ANZOWE Patrice",
+    "email": "kogengba.anzowepatrice@students.isipa.ac.cd",
+    "password": "Isipa2085"
+  },
+  {
+    "full_name": "KOMISSO BASUE Samantha",
+    "email": "komisso.basuesamantha@students.isipa.ac.cd",
+    "password": "Isipa2086"
+  },
+  {
+    "full_name": "KUKA BWABWA CLAUDE",
+    "email": "kuka.bwabwaclaude@students.isipa.ac.cd",
+    "password": "Isipa2087"
+  },
+  {
+    "full_name": "KUMBI KAYONDA PLAMEDI",
+    "email": "kumbi.kayondaplamedi@students.isipa.ac.cd",
+    "password": "Isipa2088"
+  },
+  {
+    "full_name": "KUTISHI NAWEJ Delben",
+    "email": "kutishi.nawejdelben@students.isipa.ac.cd",
+    "password": "Isipa2089"
+  },
+  {
+    "full_name": "KYUNGU KABWE PLAMEDI",
+    "email": "kyungu.kabweplamedi@students.isipa.ac.cd",
+    "password": "Isipa2090"
+  },
+  {
+    "full_name": "KYUNGU OLANGI Joseph",
+    "email": "kyungu.olangijoseph@students.isipa.ac.cd",
+    "password": "Isipa2091"
+  },
+  {
+    "full_name": "LAYI DUKA Glodi",
+    "email": "layi.dukaglodi@students.isipa.ac.cd",
+    "password": "Isipa2092"
+  },
+  {
+    "full_name": "LEKO MUKEMBI MARIE",
+    "email": "leko.mukembimarie@students.isipa.ac.cd",
+    "password": "Isipa2093"
+  },
+  {
+    "full_name": "LOKELA YANGA Jael",
+    "email": "lokela.yangajael@students.isipa.ac.cd",
+    "password": "Isipa2094"
+  },
+  {
+    "full_name": "LONDA MONZELA Christ en vie",
+    "email": "londa.monzelachristenvie@students.isipa.ac.cd",
+    "password": "Isipa2095"
+  },
+  {
+    "full_name": "LUFUNGULA MANGE Prince",
+    "email": "lufungula.mangeprince@students.isipa.ac.cd",
+    "password": "Isipa2096"
+  },
+  {
+    "full_name": "LUTANGU DEDEL MAGALIE",
+    "email": "lutangu.dedelmagalie@students.isipa.ac.cd",
+    "password": "Isipa2097"
+  },
+  {
+    "full_name": "LUTUMBA MANSANGA PLAMEDIE",
+    "email": "lutumba.mansangaplamedie@students.isipa.ac.cd",
+    "password": "Isipa2098"
+  },
+  {
+    "full_name": "LUYEYE MAKAKASA Chelsea",
+    "email": "luyeye.makakasachelsea@students.isipa.ac.cd",
+    "password": "Isipa2099"
+  },
+  {
+    "full_name": "MADONGO EKPOWA Annabelle",
+    "email": "madongo.ekpowaannabelle@students.isipa.ac.cd",
+    "password": "Isipa2100"
+  },
+  {
+    "full_name": "MAFUKU MAMBONGO PIEVY",
+    "email": "mafuku.mambongopievy@students.isipa.ac.cd",
+    "password": "Isipa2101"
+  },
+  {
+    "full_name": "MAFUTA DAVFLEY DAVFLEY",
+    "email": "mafuta.davfleydavfley@students.isipa.ac.cd",
+    "password": "Isipa2102"
+  },
+  {
+    "full_name": "MAKEDIKA MAKEDIKA SIMON",
+    "email": "makedika.makedikasimon@students.isipa.ac.cd",
+    "password": "Isipa2103"
+  },
+  {
+    "full_name": "MAKELELE LAP Odrade",
+    "email": "makelele.lapodrade@students.isipa.ac.cd",
+    "password": "Isipa2104"
+  },
+  {
+    "full_name": "MALA DANIEL Daniel",
+    "email": "mala.danieldaniel@students.isipa.ac.cd",
+    "password": "Isipa2105"
+  },
+  {
+    "full_name": "MALAMBU LUZWALU JAEL",
+    "email": "malambu.luzwalujael@students.isipa.ac.cd",
+    "password": "Isipa2106"
+  },
+  {
+    "full_name": "MALELI MANZOLINVA Guerchom",
+    "email": "maleli.manzolinvaguerchom@students.isipa.ac.cd",
+    "password": "Isipa2107"
+  },
+  {
+    "full_name": "MANGONGO MOSANDO EGIDE",
+    "email": "mangongo.mosandoegide@students.isipa.ac.cd",
+    "password": "Isipa2108"
+  },
+  {
+    "full_name": "MASANKA BADIBANGA EL NATHAN",
+    "email": "masanka.badibangaelnathan@students.isipa.ac.cd",
+    "password": "Isipa2109"
+  },
+  {
+    "full_name": "MASENGU MUTOMBO MARLENE",
+    "email": "masengu.mutombomarlene@students.isipa.ac.cd",
+    "password": "Isipa2110"
+  },
+  {
+    "full_name": "MASIDA KASIMU Rachel",
+    "email": "masida.kasimurachel@students.isipa.ac.cd",
+    "password": "Isipa2111"
+  },
+  {
+    "full_name": "MASINGAMENE MAMBOTE",
+    "email": "SEPHORAmasingamene.mambotesephora@students.isipa.ac.cd",
+    "password": "Isipa2112"
+  },
+  {
+    "full_name": "MASSAMBA MBULUKOKI Meshack",
+    "email": "massamba.mbulukokimeshack@students.isipa.ac.cd",
+    "password": "Isipa2113"
+  },
+  {
+    "full_name": "MATELEKA RAMAZAMI GAD",
+    "email": "mateleka.ramazamigad@students.isipa.ac.cd",
+    "password": "Isipa2114"
+  },
+  {
+    "full_name": "MATEMBO MUMENE Lance",
+    "email": "matembo.mumenelance@students.isipa.ac.cd",
+    "password": "Isipa2115"
+  },
+  {
+    "full_name": "MATONDO ANOBE GRACE",
+    "email": "matondo.anobegrace@students.isipa.ac.cd",
+    "password": "Isipa2116"
+  },
+  {
+    "full_name": "MATUBA MALAMA BENI",
+    "email": "matuba.malamabeni@students.isipa.ac.cd",
+    "password": "Isipa2117"
+  },
+  {
+    "full_name": "MAVINGA BASIMA FORTUNA",
+    "email": "mavinga.basimafortuna@students.isipa.ac.cd",
+    "password": "Isipa2118"
+  },
+  {
+    "full_name": "MAYANGI MANZA EVODIE",
+    "email": "mayangi.manzaevodie@students.isipa.ac.cd",
+    "password": "Isipa2119"
+  },
+  {
+    "full_name": "MAYEMBA NLANDU Noella",
+    "email": "mayemba.nlandunoella@students.isipa.ac.cd",
+    "password": "Isipa2120"
+  },
+  {
+    "full_name": "MAYUMA NKEBA Grasuffit",
+    "email": "mayuma.nkebagrasuffit@students.isipa.ac.cd",
+    "password": "Isipa2121"
+  },
+  {
+    "full_name": "MBAMBA MBUYI Dorinel",
+    "email": "mbamba.mbuyidorinel@students.isipa.ac.cd",
+    "password": "Isipa2122"
+  },
+  {
+    "full_name": "MBAYA TSHITENGE Larosee",
+    "email": "mbaya.tshitengelarosee@students.isipa.ac.cd",
+    "password": "Isipa2123"
+  },
+  {
+    "full_name": "MBAYA TSHIMANGA Plamedi",
+    "email": "mbaya.tshimangaplamedi@students.isipa.ac.cd",
+    "password": "Isipa2124"
+  },
+  {
+    "full_name": "MBENZA MBONGO Jephte",
+    "email": "mbenza.mbongojephte@students.isipa.ac.cd",
+    "password": "Isipa2125"
+  },
+  {
+    "full_name": "MBIANGA KUKU Chancel",
+    "email": "mbianga.kukuchancel@students.isipa.ac.cd",
+    "password": "Isipa2126"
+  },
+  {
+    "full_name": "MBIYAVANGA SEYAKUAKU",
+    "email": "CHRISTIANmbiyavanga.seyakuakuchristian@students.isipa.ac.cd",
+    "password": "Isipa2127"
+  },
+  {
+    "full_name": "MBOSO NSIALA Rufus",
+    "email": "mboso.nsialarufus@students.isipa.ac.cd",
+    "password": "Isipa2128"
+  },
+  {
+    "full_name": "MBOYO MOLA GEDEON",
+    "email": "mboyo.molagedeon@students.isipa.ac.cd",
+    "password": "Isipa2129"
+  },
+  {
+    "full_name": "MBUNDI YA MBUNDI MERVEILLE",
+    "email": "mbundi.yambundimerveille@students.isipa.ac.cd",
+    "password": "Isipa2130"
+  },
+  {
+    "full_name": "MEBI MOSWE DAVID",
+    "email": "mebi.moswedavid@students.isipa.ac.cd",
+    "password": "Isipa2131"
+  },
+  {
+    "full_name": "MFUTILA JERLINEL Diamant",
+    "email": "mfutila.jerlineldiamant@students.isipa.ac.cd",
+    "password": "Isipa2132"
+  },
+  {
+    "full_name": "MILAMBO BASILANGA GRADY",
+    "email": "milambo.basilangagrady@students.isipa.ac.cd",
+    "password": "Isipa2133"
+  },
+  {
+    "full_name": "MISKA LONAR Jean",
+    "email": "miska.lonarjean@students.isipa.ac.cd",
+    "password": "Isipa2134"
+  },
+  {
+    "full_name": "MITEU KATUMBA KEVIN",
+    "email": "miteu.katumbakevin@students.isipa.ac.cd",
+    "password": "Isipa2135"
+  },
+  {
+    "full_name": "MOKAKANDO NKELE Isaac",
+    "email": "mokakando.nkeleisaac@students.isipa.ac.cd",
+    "password": "Isipa2136"
+  },
+  {
+    "full_name": "MONDIMINA EMBUMBA SACREE",
+    "email": "mondimina.embumbasacree@students.isipa.ac.cd",
+    "password": "Isipa2137"
+  },
+  {
+    "full_name": "MONGA MWEMA BERTHONY",
+    "email": "monga.mwemaberthony@students.isipa.ac.cd",
+    "password": "Isipa2138"
+  },
+  {
+    "full_name": "MONINGA LIKOBATA MIRA",
+    "email": "moninga.likobatamira@students.isipa.ac.cd",
+    "password": "Isipa2139"
+  },
+  {
+    "full_name": "MOSENGWO MWANAMOKE",
+    "email": "EXAUCEmosengwo.mwanamokeexauce@students.isipa.ac.cd",
+    "password": "Isipa2140"
+  },
+  {
+    "full_name": "MOSILO MOZAISO JONAS",
+    "email": "mosilo.mozaisojonas@students.isipa.ac.cd",
+    "password": "Isipa2141"
+  },
+  {
+    "full_name": "MOUKOTI SHEILA ALIYA",
+    "email": "moukoti.sheilaaliya@students.isipa.ac.cd",
+    "password": "Isipa2142"
+  },
+  {
+    "full_name": "MPIANA MBUNDA DAVID",
+    "email": "mpiana.mbundadavid@students.isipa.ac.cd",
+    "password": "Isipa2143"
+  },
+  {
+    "full_name": "MPUTU KABASELE LYNA",
+    "email": "mputu.kabaselelyna@students.isipa.ac.cd",
+    "password": "Isipa2144"
+  },
+  {
+    "full_name": "MUANDA BAMUENEKO Arsene",
+    "email": "muanda.bamuenekoarsene@students.isipa.ac.cd",
+    "password": "Isipa2145"
+  },
+  {
+    "full_name": "MUBAYA MADUA Prince",
+    "email": "mubaya.maduaprince@students.isipa.ac.cd",
+    "password": "Isipa2146"
+  },
+  {
+    "full_name": "MUJINGA KAMUNGA BENITHA",
+    "email": "mujinga.kamungabenitha@students.isipa.ac.cd",
+    "password": "Isipa2147"
+  },
+  {
+    "full_name": "MUKADI MUKADI Godeleve",
+    "email": "mukadi.mukadigodeleve@students.isipa.ac.cd",
+    "password": "Isipa2148"
+  },
+  {
+    "full_name": "MUKE TUSEY Benedicte",
+    "email": "muke.tuseybenedicte@students.isipa.ac.cd",
+    "password": "Isipa2149"
+  },
+  {
+    "full_name": "MUKENDI MUKOKA ROSE",
+    "email": "mukendi.mukokarose@students.isipa.ac.cd",
+    "password": "Isipa2150"
+  },
+  {
+    "full_name": "MUKWANSEKE NDAYWEL Oday",
+    "email": "mukwanseke.ndayweloday@students.isipa.ac.cd",
+    "password": "Isipa2151"
+  },
+  {
+    "full_name": "MULANGWA MUSA PATIENT",
+    "email": "mulangwa.musapatient@students.isipa.ac.cd",
+    "password": "Isipa2152"
+  },
+  {
+    "full_name": "MULEBA KASONGA OSEE",
+    "email": "muleba.kasongaosee@students.isipa.ac.cd",
+    "password": "Isipa2153"
+  },
+  {
+    "full_name": "MULOBE BANZA EMERDY",
+    "email": "mulobe.banzaemerdy@students.isipa.ac.cd",
+    "password": "Isipa2154"
+  },
+  {
+    "full_name": "MUSAU KABENGELE DADA",
+    "email": "musau.kabengeledada@students.isipa.ac.cd",
+    "password": "Isipa2155"
+  },
+  {
+    "full_name": "MUSIETA IBANSELE Willy",
+    "email": "musieta.ibanselewilly@students.isipa.ac.cd",
+    "password": "Isipa2156"
+  },
+  {
+    "full_name": "MUSOLONGO KUNGI RENE",
+    "email": "musolongo.kungirene@students.isipa.ac.cd",
+    "password": "Isipa2157"
+  },
+  {
+    "full_name": "MUTEBA KABAMBA DIVIN",
+    "email": "muteba.kabambadivin@students.isipa.ac.cd",
+    "password": "Isipa2158"
+  },
+  {
+    "full_name": "MUTSHAIL DINGOMB EPHRAIM",
+    "email": "mutshail.dingombephraim@students.isipa.ac.cd",
+    "password": "Isipa2159"
+  },
+  {
+    "full_name": "MUYA KANTOLA Nathan",
+    "email": "muya.kantolanathan@students.isipa.ac.cd",
+    "password": "Isipa2160"
+  },
+  {
+    "full_name": "NENE OUMOU Diallo",
+    "email": "nene.oumoudiallo@students.isipa.ac.cd",
+    "password": "Isipa2161"
+  },
+  {
+    "full_name": "NGOIE IFOSOLOLO LOUANGE",
+    "email": "ngoie.ifosolololouange@students.isipa.ac.cd",
+    "password": "Isipa2162"
+  },
+  {
+    "full_name": "NKAKUNDULU DUKI OSEE",
+    "email": "nkakundulu.dukiosee@students.isipa.ac.cd",
+    "password": "Isipa2163"
+  },
+  {
+    "full_name": "NKOSI MALOBA miradie",
+    "email": "nkosi.malobamiradie@students.isipa.ac.cd",
+    "password": "Isipa2164"
+  },
+  {
+    "full_name": "NSENGA MUKUBU MOISE",
+    "email": "nsenga.mukubumoise@students.isipa.ac.cd",
+    "password": "Isipa2165"
+  },
+  {
+    "full_name": "NSINGI KUTIYA MIRADI",
+    "email": "nsingi.kutiyamiradi@students.isipa.ac.cd",
+    "password": "Isipa2166"
+  },
+  {
+    "full_name": "NTAMBU MASSOMBO Christiane",
+    "email": "ntambu.massombochristiane@students.isipa.ac.cd",
+    "password": "Isipa2167"
+  },
+  {
+    "full_name": "NTANGU ZANGA Mariam",
+    "email": "ntangu.zangamariam@students.isipa.ac.cd",
+    "password": "Isipa2168"
+  },
+  {
+    "full_name": "NYAMWEZI BAHIZIRE christine",
+    "email": "nyamwezi.bahizirechristine@students.isipa.ac.cd",
+    "password": "Isipa2169"
+  },
+  {
+    "full_name": "NYEMBA KAPIAMBA KERENE",
+    "email": "nyemba.kapiambakerene@students.isipa.ac.cd",
+    "password": "Isipa2170"
+  },
+  {
+    "full_name": "NYONGWA MALAWU isaac",
+    "email": "nyongwa.malawuisaac@students.isipa.ac.cd",
+    "password": "Isipa2171"
+  },
+  {
+    "full_name": "NZAU DIMAVINGA RHOSSNY",
+    "email": "nzau.dimavingarhossny@students.isipa.ac.cd",
+    "password": "Isipa2172"
+  },
+  {
+    "full_name": "NZINGA MATONDO Grace",
+    "email": "nzinga.matondograce@students.isipa.ac.cd",
+    "password": "Isipa2173"
+  },
+  {
+    "full_name": "NZOLI LOFETE Erick",
+    "email": "nzoli.lofeteerick@students.isipa.ac.cd",
+    "password": "Isipa2174"
+  },
+  {
+    "full_name": "NZONZO SALA YEMIMA",
+    "email": "nzonzo.salayemima@students.isipa.ac.cd",
+    "password": "Isipa2175"
+  },
+  {
+    "full_name": "NZUNDU HANAKOKO Hesed",
+    "email": "nzundu.hanakokohesed@students.isipa.ac.cd",
+    "password": "Isipa2176"
+  },
+  {
+    "full_name": "OKANDA KANIKI Chris",
+    "email": "okanda.kanikichris@students.isipa.ac.cd",
+    "password": "Isipa2177"
+  },
+  {
+    "full_name": "OKITO DJONGA Paul",
+    "email": "okito.djongapaul@students.isipa.ac.cd",
+    "password": "Isipa2178"
+  },
+  {
+    "full_name": "OKITO OLENGA AUGUSTIN",
+    "email": "okito.olengaaugustin@students.isipa.ac.cd",
+    "password": "Isipa2179"
+  },
+  {
+    "full_name": "OLERWA WALO Lydie",
+    "email": "olerwa.walolydie@students.isipa.ac.cd",
+    "password": "Isipa2180"
+  },
+  {
+    "full_name": "OMALANGA ALAKO Dorcas",
+    "email": "omalanga.alakodorcas@students.isipa.ac.cd",
+    "password": "Isipa2181"
+  },
+  {
+    "full_name": "PANZU PANZU KEREN",
+    "email": "panzu.panzukeren@students.isipa.ac.cd",
+    "password": "Isipa2182"
+  },
+  {
+    "full_name": "RUTAKAZA OMENA SERGE",
+    "email": "rutakaza.omenaserge@students.isipa.ac.cd",
+    "password": "Isipa2183"
+  },
+  {
+    "full_name": "SADI LOPONGO Joseph",
+    "email": "sadi.lopongojoseph@students.isipa.ac.cd",
+    "password": "Isipa2184"
+  },
+  {
+    "full_name": "SELEMBI YAMONDO MECHACK",
+    "email": "selembi.yamondomechack@students.isipa.ac.cd",
+    "password": "Isipa2185"
+  },
+  {
+    "full_name": "TANGA TUMBA Jolie",
+    "email": "tanga.tumbajolie@students.isipa.ac.cd",
+    "password": "Isipa2186"
+  },
+  {
+    "full_name": "TCHITO MWENZE Emmanuel",
+    "email": "tchito.mwenzeemmanuel@students.isipa.ac.cd",
+    "password": "Isipa2187"
+  },
+  {
+    "full_name": "TSHAMA TSHIKA GLOIRE",
+    "email": "tshama.tshikagloire@students.isipa.ac.cd",
+    "password": "Isipa2188"
+  },
+  {
+    "full_name": "TSHIBANGU YOWA SURPRICIEL",
+    "email": "tshibangu.yowasurpriciel@students.isipa.ac.cd",
+    "password": "Isipa2189"
+  },
+  {
+    "full_name": "TSHIDITETA MALWASA Honoria",
+    "email": "tshiditeta.malwasahonoria@students.isipa.ac.cd",
+    "password": "Isipa2190"
+  },
+  {
+    "full_name": "TSHIMBALANGA LUABINTU Obed",
+    "email": "tshimbalanga.luabintuobed@students.isipa.ac.cd",
+    "password": "Isipa2191"
+  },
+  {
+    "full_name": "TSHINYANGU MUBIAYI ISRAEL",
+    "email": "tshinyangu.mubiayiisrael@students.isipa.ac.cd",
+    "password": "Isipa2192"
+  },
+  {
+    "full_name": "TSHISHINDA SONY MOISE",
+    "email": "tshishinda.sonymoise@students.isipa.ac.cd",
+    "password": "Isipa2193"
+  },
+  {
+    "full_name": "TUNGA PANZA Laurent",
+    "email": "tunga.panzalaurent@students.isipa.ac.cd",
+    "password": "Isipa2194"
+  },
+  {
+    "full_name": "WANGA MALESA Blessing",
+    "email": "wanga.malesablessing@students.isipa.ac.cd",
+    "password": "Isipa2195"
+  },
+  {
+    "full_name": "WANI UBOMBA GAELLE",
+    "email": "wani.ubombagaelle@students.isipa.ac.cd",
+    "password": "Isipa2196"
+  },
+  {
+    "full_name": "WENENGE GEYU GEDEON",
+    "email": "wenenge.geyugedeon@students.isipa.ac.cd",
+    "password": "Isipa2197"
+  },
+  {
+    "full_name": "YALHO EYALE Fraguy",
+    "email": "yalho.eyalefraguy@students.isipa.ac.cd",
+    "password": "Isipa2198"
+  },
+  {
+    "full_name": "YANZAPA BALANDEKE Fernande",
+    "email": "yanzapa.balandekefernande@students.isipa.ac.cd",
+    "password": "Isipa2199"
+  },
+  {
+    "full_name": "YEMA OLONGO DJEYSI",
+    "email": "yema.olongodjeysi@students.isipa.ac.cd",
+    "password": "Isipa2200"
+  }
+]

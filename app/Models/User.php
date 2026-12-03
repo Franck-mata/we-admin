@@ -7,6 +7,7 @@ use App\Notifications\VerifyEmailNotification;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -25,6 +26,7 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     protected $fillable = [
         'role',
+        'auditoire_id',
         'email',
         'email_verified_at',
         'password',
@@ -71,6 +73,14 @@ class User extends Authenticatable implements MustVerifyEmail
     public function student(): HasOne
     {
         return $this->hasOne(Student::class, 'user_id');
+    }
+
+    /**
+     * Auditoire rattaché (étudiants, CP, CPA).
+     */
+    public function auditoire(): BelongsTo
+    {
+        return $this->belongsTo(Auditoire::class, 'auditoire_id');
     }
 
     /**

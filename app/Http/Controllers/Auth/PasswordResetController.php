@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Auth\DirectResetPasswordRequest;
 use App\Http\Requests\Auth\ForgotPasswordRequest;
 use App\Http\Requests\Auth\ResetPasswordRequest;
 use App\Models\User;
@@ -19,11 +20,47 @@ use Throwable;
 class PasswordResetController extends Controller
 {
     /**
-     * Affiche l'écran de demande de lien de réinitialisation.
+     * Affiche l'écran de demande et réinitialisation directe du mot de passe.
      */
     public function showLinkRequestForm(): View
     {
         return view('auth.forgot-password');
+    }
+
+    /**
+     * Réinitialise directement le mot de passe sans passer par l'envoi d'un e-mail.
+     * Recherche l'utilisateur par e-mail, met à jour le mot de passe et redirige vers la connexion.
+     */
+    public function directReset(DirectResetPasswordRequest $request): RedirectResponse
+    {
+        $email = mb_strtolower((string) $request->input('email'), 'UTF-8');
+        $throttleKey = 'password-reset:'.$request->ip();
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+
+            return back()->with('error', "Trop de tentatives de réinitialisation. Veuillez patienter {$seconds} secondes.");
+        }
+
+        RateLimiter::hit($throttleKey, 300); // 5 minutes
+
+        $user = User::where('email', $email)->first();
+
+        if (! $user) {
+            return back()->withInput($request->only('email'))->withErrors([
+                'email' => 'Aucun compte actif trouvé avec cette adresse e-mail.',
+            ]);
+        }
+
+        $user->forceFill([
+            'password' => Hash::make((string) $request->input('password')),
+            'must_change_password' => false,
+            'remember_token' => Str::random(60),
+        ])->save();
+
+        RateLimiter::clear($throttleKey);
+
+        return redirect()->route('login')->with('status', 'Votre mot de passe a été mis à jour avec succès. Vous pouvez maintenant vous connecter avec votre nouveau mot de passe.');
     }
 
     /**

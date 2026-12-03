@@ -11,12 +11,28 @@
     <link rel="icon" type="image/png" href="{{ asset('images/logo.png') }}">
     <link rel="shortcut icon" type="image/png" href="{{ asset('images/logo.png') }}">
     <link rel="apple-touch-icon" href="{{ asset('images/logo.png') }}">
-    <link rel="manifest" href="/manifest.webmanifest">
 
     <title>@yield('title', 'Tableau de bord') - {{ config('app.name', 'WeAdmin') }}</title>
 
     <!-- Assets Vite (Bootstrap 5 + CSS personnalisés) -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <script>
+        // Nettoyage automatique des anciens Service Workers et caches résiduels
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistrations().then(function(registrations) {
+                for (var registration of registrations) {
+                    registration.unregister();
+                }
+            }).catch(function() {});
+        }
+        if ('caches' in window) {
+            caches.keys().then(function(names) {
+                for (var name of names) {
+                    caches.delete(name);
+                }
+            }).catch(function() {});
+        }
+    </script>
     @stack('styles')
 </head>
 <body>
@@ -44,12 +60,23 @@
                     </a>
                 </li>
                 <li class="nav-item d-none d-md-inline-block d-flex align-items-center">
-                    <span class="badge bg-light text-dark border me-2">
-                        <i class="bi bi-book text-primary me-1"></i> {{ \App\Models\Course::first()?->title ?? 'WeAdmin' }}
-                    </span>
-                    @if(\App\Models\Course::first()?->promotion)
+                    @php
+                        $navUser = auth()->user();
+                        $navAuditoire = $navUser?->auditoire;
+                        $navCache = app(\App\Services\WeAdminCacheService::class);
+                        $navCourse = $navAuditoire
+                            ? $navCache->mainCourseForAuditoire($navAuditoire->id, $navUser?->isTeacher() ?? false)
+                            : ((! $navUser || $navUser->isTeacher()) ? $navCache->mainCourseForAuditoire(null, true) : null);
+                        $navPromo = $navAuditoire?->code ?? $navCourse?->promotion;
+                    @endphp
+                    @if($navCourse)
+                        <span class="badge bg-light text-dark border me-2">
+                            <i class="bi bi-book text-primary me-1"></i> {{ $navCourse->title }}
+                        </span>
+                    @endif
+                    @if($navPromo)
                         <span class="badge bg-primary-subtle text-primary border border-primary-subtle d-none d-lg-inline-block">
-                            <i class="bi bi-mortarboard me-1"></i> {{ \App\Models\Course::first()->promotion }}
+                            <i class="bi bi-mortarboard me-1"></i> {{ $navPromo }}
                         </span>
                     @endif
                 </li>
@@ -87,32 +114,35 @@
             </ul>
         </nav>
 
-        <div class="d-flex flex-grow-1">
+        <div class="d-flex flex-grow-1 app-body-wrapper">
             <!-- Barre latérale sombre -->
             <aside class="main-sidebar">
-                <div class="p-3 border-bottom border-secondary d-flex align-items-center">
-                    <div class="me-2 user-panel-icon">
-                        <i class="bi bi-person-badge fs-3 text-light"></i>
-                    </div>
-                    <div class="text-truncate user-panel-info">
-                        <div class="fw-semibold text-light small text-truncate">
-                            {{ Auth::user()->last_name ?? 'Utilisateur' }} {{ Auth::user()->first_name ?? '' }}
+                <div class="p-3 border-bottom border-secondary d-flex align-items-center justify-content-between">
+                    <div class="d-flex align-items-center text-truncate">
+                        <div class="me-2 user-panel-icon">
+                            <i class="bi bi-person-badge fs-3 text-light"></i>
                         </div>
-                        <span class="badge bg-secondary small text-uppercase">
-                            {{ Auth::user()->role ?? 'Visiteur' }}
-                        </span>
+                        <div class="text-truncate user-panel-info">
+                            <div class="fw-semibold text-light small text-truncate">
+                                {{ Auth::user()->last_name ?? 'Utilisateur' }} {{ Auth::user()->first_name ?? '' }}
+                            </div>
+                            <span class="badge bg-secondary small text-uppercase">
+                                {{ Auth::user()->role ?? 'Visiteur' }}
+                            </span>
+                        </div>
                     </div>
+                    <button type="button" class="btn btn-sm btn-link text-light d-lg-none p-1 ms-2" id="sidebarCloseBtn" aria-label="Fermer le menu">
+                        <i class="bi bi-x-lg fs-5"></i>
+                    </button>
                 </div>
 
                 <nav class="mt-2">
-                    <ul class="sidebar-nav">
-                        @yield('sidebar-menu')
-                    </ul>
+                    <x-sidebar />
                 </nav>
             </aside>
 
             <!-- Contenu principal -->
-            <main class="app-main flex-grow-1 px-3 px-md-4">
+            <main class="app-main flex-grow-1 px-2 px-sm-3 px-md-4">
                 <div class="content-header">
                     <div class="d-flex justify-content-between align-items-center flex-wrap">
                         <h1 class="m-0">@yield('page-title', 'Tableau de bord')</h1>
@@ -153,15 +183,6 @@
         </footer>
     </div>
 
-    <script>
-        if ('serviceWorker' in navigator) {
-            window.addEventListener('load', function () {
-                navigator.serviceWorker.register('/sw.js').catch(function (err) {
-                    console.log('SW registration error:', err);
-                });
-            });
-        }
-    </script>
     @stack('scripts')
 </body>
 </html>

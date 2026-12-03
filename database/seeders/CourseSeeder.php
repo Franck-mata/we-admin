@@ -35,10 +35,10 @@ class CourseSeeder extends Seeder
         CourseSetting::firstOrCreate(
             ['course_id' => $course->id],
             [
-                'geo_lat' => (float) env('ISIPA_GEO_LAT', -4.3160),
-                'geo_lng' => (float) env('ISIPA_GEO_LNG', 15.2955),
-                'geo_radius_m' => (int) env('ISIPA_GEO_RADIUS_M', 350),
-                'geo_max_accuracy_m' => (int) env('ISIPA_GEO_MAX_ACCURACY_M', 150),
+                'geo_lat' => (float) env('ISIPA_GEO_LAT', -4.3286),
+                'geo_lng' => (float) env('ISIPA_GEO_LNG', 15.3005),
+                'geo_radius_m' => (int) env('ISIPA_GEO_RADIUS_M', 450),
+                'geo_max_accuracy_m' => (int) env('ISIPA_GEO_MAX_ACCURACY_M', 250),
                 'grading_tolerance_minutes' => (int) env('GRADING_TOLERANCE_MINUTES', 30),
                 'grading_step_minutes' => (int) env('GRADING_STEP_MINUTES', 30),
                 'grading_penalty_half_points' => (int) env('GRADING_PENALTY_HALF_POINTS', 2),

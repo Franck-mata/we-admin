@@ -11,6 +11,27 @@
 <form method="POST" action="{{ route('register') }}">
     @csrf
 
+    <!-- Auditoire / Promotion (Point 5) -->
+    <div class="gva-form-group">
+        <label for="auditoire_id" class="gva-form-label">Auditoire / Promotion <span class="text-danger">*</span></label>
+        <div class="gva-input-wrapper">
+            <i class="bi bi-mortarboard gva-input-icon"></i>
+            <select class="gva-input @error('auditoire_id') is-invalid @enderror" 
+                    id="auditoire_id" 
+                    name="auditoire_id" 
+                    required>
+                @foreach($auditoires ?? \App\Models\Auditoire::where('is_active', true)->orderBy('code')->get() as $aud)
+                    <option value="{{ $aud->id }}" {{ old('auditoire_id', $aud->code === 'AP2A' ? $aud->id : '') == $aud->id ? 'selected' : '' }}>
+                        {{ $aud->code }} — {{ $aud->name }}
+                    </option>
+                @endforeach
+            </select>
+        </div>
+        @error('auditoire_id')
+            <div class="text-danger small mt-1">{{ $message }}</div>
+        @enderror
+    </div>
+
     <!-- Nom -->
     <div class="gva-form-group">
         <label for="last_name" class="gva-form-label">Nom <span class="text-danger">*</span></label>

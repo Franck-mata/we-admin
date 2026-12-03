@@ -28,7 +28,7 @@ class SecurityHeaders
             ."style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net{$devSources}; "
             ."img-src 'self' data: blob:{$devSources}; "
             ."font-src 'self' https://cdn.jsdelivr.net{$devSources}; "
-            ."connect-src 'self'{$devSources};";
+            ."connect-src 'self' https://api.open-meteo.com{$devSources};";
 
         $response->headers->set('Content-Security-Policy', $csp);
 

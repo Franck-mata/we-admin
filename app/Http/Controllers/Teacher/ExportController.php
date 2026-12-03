@@ -10,6 +10,7 @@ use App\Models\Course;
 use App\Models\Student;
 use App\Services\StatsService;
 use Carbon\Carbon;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\View\View;
 
@@ -22,11 +23,17 @@ class ExportController extends Controller
     /**
      * Centre des exports.
      */
-    public function index(): View
+    public function index(Request $request): View
     {
-        $course = Course::first();
-        $sessions = ClassSession::orderByDesc('starts_at')->get();
-        $pendingCount = Attendance::where('status', 'pending')->count();
+        $teacher = $request->user();
+        $course = Course::where('teacher_id', $teacher->id)->first() ?? Course::first();
+        $sessions = ClassSession::where('owner_id', $teacher->id)
+            ->where('session_type', 'main')
+            ->orderByDesc('starts_at')
+            ->get();
+        $pendingCount = Attendance::where('status', 'pending')
+            ->whereHas('classSession', fn ($q) => $q->where('owner_id', $teacher->id))
+            ->count();
 
         return view('teacher.exports.index', [
             'course' => $course,
@@ -38,11 +45,14 @@ class ExportController extends Controller
     /**
      * Export Bilan du cours en Excel (Format SpreadsheetML multi-feuilles avec Matrice des séances - Section 4.4).
      */
-    public function courseSummaryExcel(): Response
+    public function courseSummaryExcel(Request $request): Response
     {
-        $course = Course::with('teacher')->first();
-        $leaderboard = $this->statsService->getLeaderboard();
-        $terminatedSessions = $this->statsService->getTerminatedSessions($course);
+        $auditoireId = $request->filled('auditoire_id') ? (int) $request->query('auditoire_id') : null;
+        $course = Course::with('teacher')
+            ->when($auditoireId, fn ($q) => $q->where('auditoire_id', $auditoireId))
+            ->first() ?? Course::with('teacher')->first();
+        $leaderboard = $this->statsService->getLeaderboard(auditoireId: $auditoireId);
+        $terminatedSessions = $this->statsService->getTerminatedSessions($course, $auditoireId);
 
         // Données matrice
         $studentAttendances = Attendance::where('status', 'confirmed')->get()->groupBy('student_id');
@@ -183,10 +193,13 @@ class ExportController extends Controller
     /**
      * Export Bilan du cours en PDF (Vue imprimable officielle - Section 4.4).
      */
-    public function courseSummaryPdf(): View
+    public function courseSummaryPdf(Request $request): View
     {
-        $course = Course::with('teacher')->first();
-        $leaderboard = $this->statsService->getLeaderboard();
+        $auditoireId = $request->filled('auditoire_id') ? (int) $request->query('auditoire_id') : null;
+        $course = Course::with('teacher')
+            ->when($auditoireId, fn ($q) => $q->where('auditoire_id', $auditoireId))
+            ->first() ?? Course::with('teacher')->first();
+        $leaderboard = $this->statsService->getLeaderboard(auditoireId: $auditoireId);
         $now = Carbon::now(config('app.timezone'));
 
         return view('teacher.exports.course-pdf', [
@@ -199,8 +212,13 @@ class ExportController extends Controller
     /**
      * Export Fiche d'une séance en Excel (Section 4.4).
      */
-    public function sessionSheetExcel(ClassSession $session): Response
+    public function sessionSheetExcel(ClassSession $session, Request $request): Response
     {
+        $teacher = $request->user();
+        if (! $session->isOwnedBy($teacher) || $session->session_type !== 'main') {
+            abort(403, 'Accès non autorisé à cette séance.');
+        }
+
         $attendances = Attendance::with('student')
             ->where('class_session_id', $session->id)
             ->where('status', 'confirmed')
@@ -213,7 +231,9 @@ class ExportController extends Controller
             ->get()
             ->keyBy('student_id');
 
-        $absents = Student::whereNotNull('enrolled_at')
+        $absents = Student::active()
+            ->whereNotNull('enrolled_at')
+            ->when($session->auditoire_id, fn ($q) => $q->where('auditoire_id', $session->auditoire_id))
             ->whereNotIn('id', $confirmedStudentIds)
             ->orderBy('last_name')
             ->get();
@@ -285,8 +305,13 @@ class ExportController extends Controller
     /**
      * Export Fiche d'une séance en PDF imprimable (Section 4.4).
      */
-    public function sessionSheetPdf(ClassSession $session): View
+    public function sessionSheetPdf(ClassSession $session, Request $request): View
     {
+        $teacher = $request->user();
+        if (! $session->isOwnedBy($teacher) || $session->session_type !== 'main') {
+            abort(403, 'Accès non autorisé à cette séance.');
+        }
+
         $attendances = Attendance::with('student')
             ->where('class_session_id', $session->id)
             ->where('status', 'confirmed')
@@ -299,7 +324,9 @@ class ExportController extends Controller
             ->get()
             ->keyBy('student_id');
 
-        $absents = Student::whereNotNull('enrolled_at')
+        $absents = Student::active()
+            ->whereNotNull('enrolled_at')
+            ->when($session->auditoire_id, fn ($q) => $q->where('auditoire_id', $session->auditoire_id))
             ->whereNotIn('id', $confirmedStudentIds)
             ->orderBy('last_name')
             ->get()
@@ -318,6 +345,61 @@ class ExportController extends Controller
             'attendances' => $attendances,
             'absents' => $absents,
             'printedAt' => Carbon::now(config('app.timezone')),
+        ]);
+    }
+
+    /**
+     * Export Fiche d'une séance / liste du jour au format Word (.doc).
+     */
+    public function sessionSheetWord(ClassSession $session, Request $request): Response
+    {
+        $teacher = $request->user();
+        if (! $session->isOwnedBy($teacher) || $session->session_type !== 'main') {
+            abort(403, 'Accès non autorisé à cette séance.');
+        }
+
+        $session->loadMissing(['course', 'auditoire']);
+
+        $attendances = Attendance::with('student')
+            ->where('class_session_id', $session->id)
+            ->where('status', 'confirmed')
+            ->orderBy('arrived_at')
+            ->get();
+
+        $confirmedStudentIds = $attendances->pluck('student_id');
+        $justified = AbsenceJustification::where('class_session_id', $session->id)
+            ->whereIn('status', ['pending', 'justified', 'rejected'])
+            ->get()
+            ->keyBy('student_id');
+
+        $absents = Student::active()
+            ->whereNotNull('enrolled_at')
+            ->when($session->auditoire_id, fn ($q) => $q->where('auditoire_id', $session->auditoire_id))
+            ->whereNotIn('id', $confirmedStudentIds)
+            ->orderBy('last_name')
+            ->get()
+            ->map(function ($st) use ($justified) {
+                $justif = $justified->get($st->id);
+                $st->is_justified = $justif?->status === 'justified';
+                $st->absence_status = $justif?->status;
+                $st->absence_score = $justif?->score;
+                $st->justification_reason = $justif?->reason;
+
+                return $st;
+            });
+
+        $content = view('teacher.exports.session-word', [
+            'session' => $session,
+            'attendances' => $attendances,
+            'absents' => $absents,
+            'printedAt' => Carbon::now(config('app.timezone')),
+        ])->render();
+
+        $filename = 'WeAdmin_Seance_'.$session->starts_at->format('Y-m-d').'.doc';
+
+        return response($content, 200, [
+            'Content-Type' => 'application/msword; charset=UTF-8',
+            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
         ]);
     }
 }

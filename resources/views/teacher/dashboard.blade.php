@@ -1,45 +1,8 @@
-@extends('layouts.app')
+﻿@extends('layouts.app')
 
 @section('title', 'Tableau de bord - Titulaire - WeAdmin')
 @section('page-title', 'Tableau de bord - Titulaire')
 
-@section('sidebar-menu')
-    <li class="nav-item">
-        <a href="{{ route('teacher.dashboard') }}" class="nav-link active">
-            <i class="bi bi-speedometer2"></i> <span>Tableau de bord</span>
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('teacher.today') }}" class="nav-link">
-            <i class="bi bi-calendar-check"></i> <span>Appel d'aujourd'hui</span>
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('teacher.sessions.index') }}" class="nav-link">
-            <i class="bi bi-clock-history"></i> <span>Séances</span>
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('teacher.students.index') }}" class="nav-link">
-            <i class="bi bi-mortarboard-fill"></i> <span>Liste des étudiants</span>
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('teacher.cp-accounts.index') }}" class="nav-link">
-            <i class="bi bi-people-fill"></i> <span>Comptes CP / CPA</span>
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('teacher.settings.edit') }}" class="nav-link">
-            <i class="bi bi-gear-fill"></i> <span>Réglages du cours</span>
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('teacher.exports.index') }}" class="nav-link">
-            <i class="bi bi-file-earmark-spreadsheet-fill"></i> <span>Exports</span>
-        </a>
-    </li>
-@endsection
 
 @section('content')
 <!-- Bannière d'état séance en direct -->
@@ -81,9 +44,9 @@
 </div>
 
 <!-- === ADMINLTE SmallBox : 4 indicateurs clés du titulaire === -->
-<div class="row g-3 mb-4 align-items-start">
+<div class="row g-2 g-md-3 mb-4 align-items-start">
     <!-- SmallBox 1 : Présences confirmées -->
-    <div class="col-sm-6 col-xl-3">
+    <div class="col-6 col-xl-3">
         <a href="{{ route('teacher.today') }}" class="small-box text-bg-success d-block text-decoration-none">
             <div class="inner">
                 <h3>{{ $todayStats['confirmed_count'] }}</h3>
@@ -98,7 +61,7 @@
     </div>
 
     <!-- SmallBox 2 : Scans en attente -->
-    <div class="col-sm-6 col-xl-3">
+    <div class="col-6 col-xl-3">
         <div class="small-box text-bg-warning">
             <div class="inner">
                 <h3>{{ $todayStats['pending_count'] }}</h3>
@@ -110,7 +73,7 @@
     </div>
 
     <!-- SmallBox 3 : Taux moyen global -->
-    <div class="col-sm-6 col-xl-3">
+    <div class="col-6 col-xl-3">
         <div class="small-box text-bg-info">
             <div class="inner">
                 <h3>{{ $averageAttendanceRate }}<sup style="font-size: 1.1rem;">%</sup></h3>
@@ -122,7 +85,7 @@
     </div>
 
     <!-- SmallBox 4 : Cote moyenne du jour -->
-    <div class="col-sm-6 col-xl-3">
+    <div class="col-6 col-xl-3">
         <div class="small-box text-bg-primary">
             <div class="inner">
                 <h3>{{ number_format($todayStats['average_score'], 1) }}<sup style="font-size: 1.1rem;">/10</sup></h3>

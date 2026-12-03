@@ -1,30 +1,8 @@
-@extends('layouts.app')
+﻿@extends('layouts.app')
 
 @section('title', 'Projection QR Code - WeAdmin')
 @section('page-title', 'QR Code de présence (Séance en direct)')
 
-@section('sidebar-menu')
-    <li class="nav-item">
-        <a href="{{ route('cp.dashboard') }}" class="nav-link">
-            <i class="bi bi-speedometer2"></i> Tableau de bord
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('cp.qr') }}" class="nav-link active">
-            <i class="bi bi-qr-code"></i> Projection QR Code
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('cp.today') }}" class="nav-link">
-            <i class="bi bi-list-check"></i> Scans d'aujourd'hui
-        </a>
-    </li>
-    <li class="nav-item">
-        <a href="{{ route('cp.archive') }}" class="nav-link">
-            <i class="bi bi-archive"></i> Historique des séances
-        </a>
-    </li>
-@endsection
 
 @section('content')
 <div class="row justify-content-center">
@@ -207,27 +185,44 @@ document.addEventListener('DOMContentLoaded', function () {
         errorZone.classList.remove('d-none');
     }
 
+    let cachedCoords = null;
+
     function fetchQrToken() {
         if (isPaused || isFetchingQrToken) return;
 
         isFetchingQrToken = true;
-        loadingZone.classList.remove('d-none');
-        errorZone.classList.add('d-none');
-        qrActiveZone.classList.add('d-none');
+        // On n'affiche le loader plein écran que lors du tout premier chargement
+        if (!qrcode) {
+            loadingZone.classList.remove('d-none');
+            errorZone.classList.add('d-none');
+            qrActiveZone.classList.add('d-none');
+        }
 
-        window.WeAdminLocation.getPrecisePosition(Number(@json($activeSession->course->settings->geo_max_accuracy_m ?? 50)))
-            .then(position => fetch('{{ route("api.cp.qr-token") }}', {
+        const acquirePosition = cachedCoords 
+            ? Promise.resolve(cachedCoords)
+            : window.WeAdminLocation.getPrecisePosition(Number(@json($activeSession->course->settings->geo_max_accuracy_m ?? 50)))
+                .then(position => {
+                    if (position) {
+                        cachedCoords = {
+                            lat: position.coords.latitude,
+                            lng: position.coords.longitude,
+                            accuracy: position.coords.accuracy,
+                            altitude: position.coords.altitude ?? null,
+                            altitude_accuracy: position.coords.altitudeAccuracy ?? null
+                        };
+                    }
+                    return cachedCoords;
+                });
+
+        acquirePosition
+            .then(coords => fetch('{{ route("api.cp.qr-token") }}', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                     'X-CSRF-TOKEN': csrfToken,
                     'Accept': 'application/json'
                 },
-                body: JSON.stringify({
-                    lat: position.coords.latitude,
-                    lng: position.coords.longitude,
-                    accuracy: position.coords.accuracy
-                })
+                body: JSON.stringify(coords || {})
             }))
             .then(response => response.json()
                 .catch(() => {
