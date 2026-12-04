@@ -23,30 +23,40 @@ class MaterialOrderController extends Controller
     {
         $this->orderService->refreshExpirations();
 
-        $student = $request->user()->student;
+        $user = $request->user();
+        $student = $user->student;
+        $auditoireId = $user->auditoire_id ?? $student?->auditoire_id;
 
-        $availableCourses = CourseMaterial::where('is_active', true)->get();
+        $availableCourses = CourseMaterial::where('is_active', true)
+            ->when($auditoireId, fn ($q) => $q->where('auditoire_id', $auditoireId))
+            ->orderBy('title')
+            ->get();
 
         $myOrders = MaterialOrder::with(['items.material', 'validator'])
             ->where('student_id', $student->id)
             ->latest()
             ->get();
 
-        // Récupération des IDs des cours déjà achetés / validés par cet étudiant
-        $purchasedMaterialIds = MaterialOrder::where('student_id', $student->id)
-            ->whereIn('status', ['validated', 'partially_validated'])
-            ->with(['items' => function ($q) {
-                $q->where('status', 'validated');
-            }])
-            ->get()
-            ->pluck('items')
-            ->flatten()
+        // Récupération des IDs des cours déjà achetés (validés) ou en cours de commande (pending)
+        $activeItems = \App\Models\MaterialOrderItem::whereHas('order', fn ($q) => $q->where('student_id', $student->id))
+            ->whereIn('status', ['pending', 'validated'])
+            ->get(['course_material_id', 'status']);
+
+        $purchasedMaterialIds = $activeItems
             ->where('status', 'validated')
             ->pluck('course_material_id')
             ->unique()
+            ->values()
             ->toArray();
 
-        return view('student.materials.index', compact('availableCourses', 'myOrders', 'purchasedMaterialIds'));
+        $pendingMaterialIds = $activeItems
+            ->where('status', 'pending')
+            ->pluck('course_material_id')
+            ->unique()
+            ->values()
+            ->toArray();
+
+        return view('student.materials.index', compact('availableCourses', 'myOrders', 'purchasedMaterialIds', 'pendingMaterialIds'));
     }
 
     /**

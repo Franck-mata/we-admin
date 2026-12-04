@@ -14,6 +14,7 @@ class CourseMaterial extends Model
     protected $fillable = [
         'title',
         'code',
+        'auditoire_id',
         'description',
         'price',
         'created_by',
@@ -24,6 +25,11 @@ class CourseMaterial extends Model
         'price' => 'decimal:2',
         'is_active' => 'boolean',
     ];
+
+    public function auditoire(): BelongsTo
+    {
+        return $this->belongsTo(Auditoire::class, 'auditoire_id');
+    }
 
     public function creator(): BelongsTo
     {

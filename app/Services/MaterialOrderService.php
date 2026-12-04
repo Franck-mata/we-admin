@@ -22,6 +22,7 @@ class MaterialOrderService
         return CourseMaterial::create([
             'title' => trim($data['title']),
             'code' => ! empty($data['code']) ? trim($data['code']) : null,
+            'auditoire_id' => $data['auditoire_id'] ?? $user->auditoire_id,
             'description' => ! empty($data['description']) ? trim($data['description']) : null,
             'price' => isset($data['price']) ? (float) $data['price'] : 10.00,
             'created_by' => $user->id,
@@ -44,6 +45,29 @@ class MaterialOrderService
 
         if ($materials->isEmpty()) {
             throw new InvalidArgumentException('Aucun cours valide sélectionné.');
+        }
+
+        $studentAuditoireId = $student->auditoire_id ?? $student->user?->auditoire_id;
+        if ($studentAuditoireId) {
+            $foreign = $materials->first(fn (CourseMaterial $m) => $m->auditoire_id && (int) $m->auditoire_id !== (int) $studentAuditoireId);
+            if ($foreign) {
+                throw new InvalidArgumentException("Le support « {$foreign->title} » n'appartient pas à votre auditoire.");
+            }
+        }
+
+        // Vérification anti-doublon stricte : un étudiant ne peut commander/obtenir qu'une seule fois le même support
+        $existingItem = MaterialOrderItem::with('material')
+            ->whereIn('course_material_id', $materials->pluck('id'))
+            ->whereIn('status', ['pending', 'validated'])
+            ->whereHas('order', fn ($q) => $q->where('student_id', $student->id))
+            ->first();
+
+        if ($existingItem) {
+            $title = $existingItem->material?->title ?? 'ce support';
+            $msg = $existingItem->status === 'validated'
+                ? "Vous avez déjà obtenu le support « {$title} ». Une seule commande par support est autorisée."
+                : "Vous avez déjà une commande en attente pour le support « {$title} ».";
+            throw new InvalidArgumentException($msg);
         }
 
         return DB::transaction(function () use ($student, $materials) {
@@ -140,6 +164,29 @@ class MaterialOrderService
 
         if (! $studentId && empty($externalName)) {
             throw new InvalidArgumentException('Veuillez sélectionner un étudiant inscrit ou saisir le nom complet d\'un étudiant externe.');
+        }
+
+        if ($validator->auditoire_id) {
+            $foreign = $materials->first(fn (CourseMaterial $m) => $m->auditoire_id && (int) $m->auditoire_id !== (int) $validator->auditoire_id);
+            if ($foreign) {
+                throw new InvalidArgumentException("Le support « {$foreign->title} » appartient à un autre auditoire.");
+            }
+        }
+
+        if ($studentId) {
+            $existingItem = MaterialOrderItem::with('material')
+                ->whereIn('course_material_id', $materials->pluck('id'))
+                ->whereIn('status', ['pending', 'validated'])
+                ->whereHas('order', fn ($q) => $q->where('student_id', $studentId))
+                ->first();
+
+            if ($existingItem) {
+                $title = $existingItem->material?->title ?? 'ce support';
+                $msg = $existingItem->status === 'validated'
+                    ? "Cet étudiant a déjà obtenu le support « {$title} ». Impossible de le valider deux fois."
+                    : "Cet étudiant a déjà une commande en attente pour « {$title} ». Validez sa commande depuis l'onglet En attente.";
+                throw new InvalidArgumentException($msg);
+            }
         }
 
         return DB::transaction(function () use ($validator, $materials, $studentId, $externalName, $externalMatricule) {
