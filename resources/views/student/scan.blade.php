@@ -55,7 +55,20 @@
                             <i class="bi bi-qr-code-scan"></i>
                         </div>
                         <div id="device-detection-badge" class="mb-3"></div>
-                        <h5 class="fw-bold mb-2">{{ $activeSession->course->title }}</h5>
+                        @php
+                            $openMain = $openMainSession ?? null;
+                            $openActivity = $openActivitySession ?? null;
+                        @endphp
+                        @if($openMain && $openActivity)
+                            <div class="mb-2">
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle me-1 mb-1">Cours : {{ $openMain->course->title }}</span>
+                                <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle mb-1">Activité : {{ $openActivity->activity_title ?? $openActivity->course->title }}</span>
+                            </div>
+                        @elseif($openActivity)
+                            <h5 class="fw-bold mb-2">{{ $openActivity->activity_title ?? $openActivity->course->title }}</h5>
+                        @else
+                            <h5 class="fw-bold mb-2">{{ $activeSession->activity_title ?? $activeSession->course->title }}</h5>
+                        @endif
                         <p class="text-muted small mb-3">
                             Pour valider votre présence, autorisez l'accès à votre <strong>caméra</strong> et à votre <strong>position GPS</strong> (à l'ISIPA Shaumba).
                         </p>
@@ -179,21 +192,21 @@ document.addEventListener('DOMContentLoaded', function () {
     let cachedStudentCoords = null;
     let locationAcquiringPromise = null;
 
-    // Détection OS / Navigateur (iOS Safari vs Android Chrome)
+    // Détection OS / Navigateur (Safari, Chrome, Edge, Firefox, Opera, Phoenix, WebViews)
     const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
     const isAndroid = /Android/.test(navigator.userAgent);
     const badgeContainer = document.getElementById('device-detection-badge');
     if (badgeContainer) {
         if (window.WeAdminGeo) {
             const env = window.WeAdminGeo.detectEnvironment();
-            if (env.inWebView) {
+            if (env.inWebView || env.isOperaMini || !env.isSecure) {
                 badgeContainer.innerHTML = window.WeAdminGeo.getTroubleshootingGuide();
             } else if (env.isIOS) {
-                badgeContainer.innerHTML = '<span class="badge bg-light text-dark border px-3 py-2 shadow-sm"><i class="bi bi-apple me-1"></i> Système détecté : <strong>iPhone / iOS Safari</strong></span>';
+                badgeContainer.innerHTML = `<span class="badge bg-light text-dark border px-3 py-2 shadow-sm"><i class="bi bi-apple me-1"></i> Système détecté : <strong>iPhone / ${env.browserName}</strong></span>`;
             } else if (env.isAndroid) {
-                badgeContainer.innerHTML = '<span class="badge bg-light text-dark border px-3 py-2 shadow-sm"><i class="bi bi-android2 text-success me-1"></i> Système détecté : <strong>Android / Chrome</strong></span>';
+                badgeContainer.innerHTML = `<span class="badge bg-light text-dark border px-3 py-2 shadow-sm"><i class="bi bi-android2 text-success me-1"></i> Système détecté : <strong>Android / ${env.browserName}</strong></span>`;
             } else {
-                badgeContainer.innerHTML = '<span class="badge bg-light text-dark border px-3 py-2 shadow-sm"><i class="bi bi-phone me-1"></i> Appareil connecté</span>';
+                badgeContainer.innerHTML = `<span class="badge bg-light text-dark border px-3 py-2 shadow-sm"><i class="bi bi-globe me-1"></i> Navigateur détecté : <strong>${env.browserName}</strong></span>`;
             }
         } else if (isIOS) {
             badgeContainer.innerHTML = '<span class="badge bg-light text-dark border px-3 py-2 shadow-sm"><i class="bi bi-apple me-1"></i> Système détecté : <strong>iPhone / iOS Safari</strong></span>';
@@ -205,25 +218,36 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function handleStartClick() {
-        // Déclenchement SYNCHRONE de l'acquisition GPS dans le geste utilisateur (Point 3)
-        if (window.WeAdminGeo) {
-            locationAcquiringPromise = window.WeAdminGeo.acquirePosition()
-                .then(pos => {
-                    if (pos && pos.coords) {
-                        cachedStudentCoords = {
-                            lat: pos.coords.latitude,
-                            lng: pos.coords.longitude,
-                            accuracy: pos.coords.accuracy
-                        };
-                    }
-                    return cachedStudentCoords;
-                })
-                .catch(err => {
-                    console.warn('[WeAdmin Scan] Localisation geste utilisateur :', err);
-                    return null;
-                });
+        // Déclenchement SYNCHRONE et STRICT de l'acquisition GPS dans le geste utilisateur (multi-navigateurs)
+        if (!window.WeAdminGeo) {
+            showScanError('Erreur navigateur', 'Module GPS non chargé. Rechargez la page.', '');
+            return;
         }
-        startCamera();
+
+        startScanBtn.disabled = true;
+        locationAcquiringPromise = window.WeAdminGeo.acquirePosition({ forceRefresh: true })
+            .then(pos => {
+                startScanBtn.disabled = false;
+                if (!pos || !pos.coords) {
+                    throw new Error('Coordonnées GPS absentes.');
+                }
+                cachedStudentCoords = {
+                    lat: pos.coords.latitude,
+                    lng: pos.coords.longitude,
+                    accuracy: pos.coords.accuracy
+                };
+                startCamera();
+                return cachedStudentCoords;
+            })
+            .catch(err => {
+                startScanBtn.disabled = false;
+                const guide = window.WeAdminGeo.getTroubleshootingGuide(err?.code);
+                const msg = err?.code === 1
+                    ? 'L\'accès à votre position GPS a été refusé. La géolocalisation est strictement obligatoire avant de démarrer le scanner.'
+                    : (err?.message || 'Impossible de vous localiser pour ouvrir le scanner. Activez votre GPS et réessayez.');
+                showScanError('Position GPS requise', msg, guide);
+                return null;
+            });
     }
 
     startScanBtn.addEventListener('click', handleStartClick);

@@ -11,6 +11,7 @@ use App\Models\CourseSetting;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\NameNormalizer;
+use App\Services\TeamsMatchingService;
 use App\Services\WeAdminCacheService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -133,6 +134,9 @@ class CpAccountController extends Controller
 
         app(WeAdminCacheService::class)->invalidateCourses();
         app(WeAdminCacheService::class)->invalidateLeaderboard();
+        if ($createdUser = User::where('email', mb_strtolower((string) $request->input('email'), 'UTF-8'))->first()) {
+            app(TeamsMatchingService::class)->syncForUser($createdUser);
+        }
 
         return redirect()->route('teacher.cp-accounts.index')
             ->with('success', "Le compte {$roleLabel} a été créé avec succès.");

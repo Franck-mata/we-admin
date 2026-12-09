@@ -12,6 +12,7 @@ use App\Services\GeoService;
 use App\Services\NameNormalizer;
 use App\Services\QrTokenService;
 use App\Services\SessionStateService;
+use App\Services\StudentSearchService;
 use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -48,6 +49,13 @@ class CpApiController extends Controller
                     'message' => 'Cette séance appartient à un autre auditoire.',
                 ], 403);
             }
+            if ($session && ! $session->isOpen()) {
+                return response()->json([
+                    'success' => false,
+                    'code' => 'SESSION_CLOSED',
+                    'message' => 'Cette séance est désormais clôturée.',
+                ], 400);
+            }
         }
         if (! $session) {
             $session = $this->sessionStateService->getActiveOpenSession(null, null, 'main', $user->auditoire_id);
@@ -66,80 +74,96 @@ class CpApiController extends Controller
         $lng = $request->filled('lng') ? (float) $request->input('lng') : null;
         $accuracy = $request->filled('accuracy') ? (float) $request->input('accuracy') : null;
 
-        // Paramètres de cours avec repli par défaut pour éviter toute exception
-        $defaultSettings = CourseSetting::first() ?? new CourseSetting([
+        // Géolocalisation strictement obligatoire pour projeter tout QR Code (cours ou activité)
+        if ($lat === null || $lng === null || $accuracy === null) {
+            return response()->json([
+                'success' => false,
+                'code' => 'GEO_MISSING',
+                'message' => 'Position GPS obligatoire : veuillez autoriser la localisation dans votre navigateur pour projeter le QR Code.',
+            ], 422);
+        }
+
+        // Paramètres propres à la séance ou à son cours (totalement indépendants entre prof et activité CP)
+        $defaultSettings = new CourseSetting([
             'geo_lat' => -4.3267,
             'geo_lng' => 15.3022,
             'geo_radius_m' => 150,
-            'geo_max_accuracy_m' => 100,
+            'geo_max_accuracy_m' => 250,
             'qr_ttl_seconds' => 15,
             'qr_grace_slots' => 1,
         ]);
         $baseSettings = $session->course->settings ?? $defaultSettings;
 
-        // Contrôle GPS (RM-05) : utiliser les coordonnées propres à la séance si définies
-        if ($session->lat !== null && $session->lng !== null) {
+        // Contrôle GPS (RM-05) : utiliser prioritairement les coordonnées propres à cette séance
+        $hasSessionCoords = $session->lat !== null && $session->lng !== null && ((float) $session->lat !== 0.0 || (float) $session->lng !== 0.0);
+        if ($hasSessionCoords) {
             $courseSettings = clone $baseSettings;
             $courseSettings->geo_lat = $session->lat;
             $courseSettings->geo_lng = $session->lng;
             if ($session->radius_m !== null) {
                 $courseSettings->geo_radius_m = (int) $session->radius_m;
             }
+            $courseSettings->geo_max_accuracy_m = max(250, (int) ($baseSettings->geo_max_accuracy_m ?? 250));
+        } elseif ($session->session_type === 'activity' && ((float) $baseSettings->geo_lat === 0.0 && (float) $baseSettings->geo_lng === 0.0)) {
+            // Activité nouvellement créée sans coordonnées préalables : ancrer sur la position réelle capturée par le CP
+            $courseSettings = clone $baseSettings;
+            $courseSettings->geo_lat = $lat;
+            $courseSettings->geo_lng = $lng;
+            $courseSettings->geo_radius_m = (int) ($session->radius_m ?? $baseSettings->geo_radius_m ?? 150);
+            $courseSettings->geo_max_accuracy_m = max(250, (int) ($baseSettings->geo_max_accuracy_m ?? 250));
         } else {
-            $courseSettings = $baseSettings;
+            $courseSettings = clone $baseSettings;
+            $courseSettings->geo_max_accuracy_m = max(250, (int) ($baseSettings->geo_max_accuracy_m ?? 250));
         }
 
-        // Si le CP fournit des coordonnées GPS lors de la projection, on les vérifie
-        $cpAttendance = null;
-        if ($lat !== null && $lng !== null && $accuracy !== null) {
-            $geoCheck = $this->geoService->check($lat, $lng, $accuracy, $courseSettings);
+        // Vérification stricte de la position du CP / CPA
+        $geoCheck = $this->geoService->check($lat, $lng, $accuracy, $courseSettings);
 
-            // Mettre à jour la position GPS de la séance si elle n'était pas encore fixée
-            if ($session->lat === null && $geoCheck['allowed']) {
-                $session->update([
-                    'lat' => $lat,
-                    'lng' => $lng,
-                    'radius_m' => $courseSettings->geo_radius_m,
+        // Journalisation obligatoire dans geo_checks
+        $this->geoService->recordCheck(
+            user: $user,
+            session: $session,
+            lat: $lat,
+            lng: $lng,
+            accuracy: $accuracy,
+            distance: $geoCheck['distance_m'],
+            allowed: $geoCheck['allowed'],
+            reason: $geoCheck['code']
+        );
+
+        if (! $geoCheck['allowed']) {
+            return response()->json([
+                'success' => false,
+                'code' => $geoCheck['code'],
+                'message' => $geoCheck['message'],
+            ], 422);
+        }
+
+        // Fixer les coordonnées de la séance (notamment activité) si elles n'étaient pas encore fixées
+        if (! $hasSessionCoords) {
+            $session->update([
+                'lat' => $lat,
+                'lng' => $lng,
+                'radius_m' => $courseSettings->geo_radius_m,
+            ]);
+
+            if ($session->session_type === 'activity' && $session->course && $session->course->type === 'activity' && $session->course->settings) {
+                $session->course->settings->update([
+                    'geo_lat' => $lat,
+                    'geo_lng' => $lng,
                 ]);
             }
-
-            // Journalisation obligatoire dans geo_checks
-            $this->geoService->recordCheck(
-                user: $user,
-                session: $session,
-                lat: $lat,
-                lng: $lng,
-                accuracy: $accuracy,
-                distance: $geoCheck['distance_m'],
-                allowed: $geoCheck['allowed'],
-                reason: $geoCheck['code']
-            );
-
-            if (! $geoCheck['allowed']) {
-                return response()->json([
-                    'success' => false,
-                    'code' => $geoCheck['code'],
-                    'message' => $geoCheck['message'],
-                ], 422);
-            }
-
-            // Présence cp_gate créée automatiquement lors de la première obtention validée (RM-18)
-            $cpAttendance = $this->attendanceService->recordCpGate(
-                cpUser: $user,
-                session: $session,
-                lat: (float) $lat,
-                lng: (float) $lng,
-                accuracy: (float) $accuracy,
-                distance: (float) $geoCheck['distance_m']
-            );
-        } elseif ($session->lat === null || $session->lng === null) {
-            // Repli automatique sur les coordonnées du campus pour ne jamais bloquer la projection du QR
-            $session->update([
-                'lat' => (float) $courseSettings->geo_lat,
-                'lng' => (float) $courseSettings->geo_lng,
-                'radius_m' => (int) ($courseSettings->geo_radius_m ?? 100),
-            ]);
         }
+
+        // Présence cp_gate créée automatiquement lors de la première obtention validée (RM-18)
+        $cpAttendance = $this->attendanceService->recordCpGate(
+            cpUser: $user,
+            session: $session,
+            lat: (float) $lat,
+            lng: (float) $lng,
+            accuracy: (float) $accuracy,
+            distance: (float) $geoCheck['distance_m']
+        );
 
         // Génération du jeton signé (RM-07)
         $qrData = $this->qrTokenService->generateToken($session);
@@ -295,5 +319,57 @@ class CpApiController extends Controller
                     : 'Impossible d\'enregistrer la présence.',
             ], 422);
         }
+    }
+
+    /**
+     * Recherche rapide des étudiants actifs (ajout manuel CP/CPA, supports de cours).
+     */
+    public function searchStudents(Request $request): JsonResponse
+    {
+        $q = trim((string) $request->query('q', ''));
+        if (mb_strlen($q) < 2) {
+            return response()->json([]);
+        }
+
+        $auditoireId = $request->user()?->auditoire_id;
+
+        $students = StudentSearchService::search($q, $auditoireId, 15)->map(fn (Student $st) => [
+            'id' => $st->id,
+            'user_id' => $st->user_id,
+            'full_name' => $st->full_name,
+            'last_name' => $st->last_name,
+            'middle_name' => $st->middle_name,
+            'first_name' => $st->first_name,
+            'email' => $st->user?->email,
+            'auditoire_code' => $st->auditoire?->code ?? 'AP2A',
+        ]);
+
+        return response()->json($students);
+    }
+
+    /**
+     * Recherche rapide des utilisateurs WeAdmin (liaison comptes Teams).
+     */
+    public function searchUsers(Request $request): JsonResponse
+    {
+        $q = trim((string) $request->query('q', ''));
+        if (mb_strlen($q) < 2) {
+            return response()->json([]);
+        }
+
+        $auditoireId = $request->user()?->auditoire_id;
+
+        $users = StudentSearchService::searchUsers($q, $auditoireId, 15)->map(fn ($u) => [
+            'id' => $u->id,
+            'full_name' => $u->full_name,
+            'last_name' => $u->last_name,
+            'middle_name' => $u->middle_name,
+            'first_name' => $u->first_name,
+            'email' => $u->email,
+            'role' => strtoupper($u->role),
+            'auditoire_code' => $u->auditoire?->code ?? 'AP2A',
+        ]);
+
+        return response()->json($users);
     }
 }

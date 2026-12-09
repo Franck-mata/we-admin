@@ -48,9 +48,12 @@ class AttendanceService
         $decoded = $this->qrTokenService->decodePayload($token);
         if ($decoded && ! empty($decoded['session_id'])) {
             $session = ClassSession::find($decoded['session_id']);
+            if ($session && ! $session->isOpen()) {
+                throw new DomainException('SESSION_CLOSED');
+            }
         }
-        if (! $session || ! $session->isOpen()) {
-            $session = $this->sessionStateService->getActiveOpenSession();
+        if (! $session) {
+            $session = $this->sessionStateService->getActiveOpenSession(null, null, null, $studentUser->auditoire_id);
         }
 
         if (! $session) {
@@ -72,8 +75,8 @@ class AttendanceService
         }
 
         // 4. Contrôle GPS (Haversine, précision, rayon)
-        // Si la séance a sa propre position GPS capturée par le CP ou le titulaire, on l'utilise prioritairement
-        $defaultSettings = CourseSetting::first() ?? new CourseSetting([
+        // Chaque séance (cours du prof ou activité CP) possède ses propres coordonnées et rayon indépendants
+        $defaultSettings = new CourseSetting([
             'geo_lat' => -4.3267,
             'geo_lng' => 15.3022,
             'geo_radius_m' => 350,
@@ -83,14 +86,18 @@ class AttendanceService
         ]);
         $baseSettings = $session->course->settings ?? $defaultSettings;
 
-        if ($session->lat !== null && $session->lng !== null) {
+        $hasSessionCoords = $session->lat !== null && $session->lng !== null && ((float) $session->lat !== 0.0 || (float) $session->lng !== 0.0);
+        if ($hasSessionCoords) {
             $courseSettings = clone $baseSettings;
             $courseSettings->geo_lat = $session->lat;
             $courseSettings->geo_lng = $session->lng;
             $courseSettings->geo_radius_m = max(150, (int) ($session->radius_m ?? $baseSettings->geo_radius_m ?? 150));
+            $courseSettings->geo_max_accuracy_m = max(250, (int) ($baseSettings->geo_max_accuracy_m ?? 250));
             $geoCheck = $this->geoService->check($lat, $lng, $accuracy, $courseSettings);
         } else {
-            $geoCheck = $this->geoService->check($lat, $lng, $accuracy, $baseSettings);
+            $courseSettings = clone $baseSettings;
+            $courseSettings->geo_max_accuracy_m = max(250, (int) ($baseSettings->geo_max_accuracy_m ?? 250));
+            $geoCheck = $this->geoService->check($lat, $lng, $accuracy, $courseSettings);
         }
 
         if (! $geoCheck['allowed']) {

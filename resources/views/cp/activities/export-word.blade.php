@@ -31,7 +31,9 @@
         <thead>
             <tr>
                 <th style="width: 35px;" class="text-center">N°</th>
-                <th>Nom et Prénom</th>
+                <th>Nom</th>
+                <th>Postnom</th>
+                <th>Prénom</th>
                 <th style="width: 80px;" class="text-center">Cote /10</th>
                 <th style="width: 110px;">Heure d'arrivée</th>
                 <th style="width: 110px;">Statut</th>
@@ -41,7 +43,9 @@
             @forelse($attendances as $idx => $att)
                 <tr>
                     <td class="text-center">{{ $idx + 1 }}</td>
-                    <td><strong>{{ $att->student->full_name }}</strong></td>
+                    <td><strong>{{ $att->student->last_name }}</strong></td>
+                    <td>{{ $att->student->middle_name ?? '-' }}</td>
+                    <td>{{ $att->student->first_name }}</td>
                     <td class="text-center">{{ $att->score }}</td>
                     <td>{{ $att->arrived_at->format('H:i:s') }}</td>
                     <td>
@@ -53,7 +57,7 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="5" class="text-center">Aucun participant enregistré pour cette activité.</td>
+                    <td colspan="7" class="text-center">Aucun participant enregistré pour cette activité.</td>
                 </tr>
             @endforelse
         </tbody>

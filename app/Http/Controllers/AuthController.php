@@ -9,6 +9,7 @@ use App\Models\Student;
 use App\Models\User;
 use App\Services\NameNormalizer;
 use App\Services\StudentQuarantineService;
+use App\Services\TeamsMatchingService;
 use App\Services\WeAdminCacheService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -146,6 +147,7 @@ class AuthController extends Controller
         });
 
         app(WeAdminCacheService::class)->invalidateLeaderboard();
+        app(TeamsMatchingService::class)->syncForUser($user);
 
         Auth::login($user);
 

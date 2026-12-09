@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Student;
 use App\Http\Controllers\Controller;
 use App\Models\CourseMaterial;
 use App\Models\MaterialOrder;
+use App\Models\MaterialOrderItem;
 use App\Services\MaterialOrderService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,13 +38,21 @@ class MaterialOrderController extends Controller
             ->latest()
             ->get();
 
-        // Récupération des IDs des cours déjà achetés (validés) ou en cours de commande (pending)
-        $activeItems = \App\Models\MaterialOrderItem::whereHas('order', fn ($q) => $q->where('student_id', $student->id))
+        // Récupération des IDs des cours payés (validés), physiquement obtenus, ou en attente
+        $activeItems = MaterialOrderItem::whereHas('order', fn ($q) => $q->where('student_id', $student->id))
             ->whereIn('status', ['pending', 'validated'])
-            ->get(['course_material_id', 'status']);
+            ->get(['course_material_id', 'status', 'is_delivered']);
 
         $purchasedMaterialIds = $activeItems
             ->where('status', 'validated')
+            ->pluck('course_material_id')
+            ->unique()
+            ->values()
+            ->toArray();
+
+        $deliveredMaterialIds = $activeItems
+            ->where('status', 'validated')
+            ->where('is_delivered', true)
             ->pluck('course_material_id')
             ->unique()
             ->values()
@@ -56,7 +65,13 @@ class MaterialOrderController extends Controller
             ->values()
             ->toArray();
 
-        return view('student.materials.index', compact('availableCourses', 'myOrders', 'purchasedMaterialIds', 'pendingMaterialIds'));
+        return view('student.materials.index', compact(
+            'availableCourses',
+            'myOrders',
+            'purchasedMaterialIds',
+            'deliveredMaterialIds',
+            'pendingMaterialIds'
+        ));
     }
 
     /**

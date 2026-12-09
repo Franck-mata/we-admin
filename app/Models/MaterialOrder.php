@@ -58,15 +58,51 @@ class MaterialOrder extends Model
     }
 
     /**
-     * Nom complet affichable de l'étudiant (qu'il soit inscrit ou externe).
+     * Nom complet affichable de l'étudiant (Nom Postnom Prénom, qu'il soit inscrit ou externe).
      */
     public function getStudentDisplayNameAttribute(): string
     {
-        if ($this->student && $this->student->user) {
-            return $this->student->user->last_name.' '.$this->student->user->first_name;
+        if ($this->student) {
+            return $this->student->full_name;
         }
 
         return $this->external_student_name ?? 'Étudiant externe';
+    }
+
+    public function getStudentLastNameAttribute(): string
+    {
+        if ($this->student) {
+            return (string) $this->student->last_name;
+        }
+
+        $parts = preg_split('/\s+/', trim((string) $this->external_student_name)) ?: [];
+
+        return $parts[0] ?? 'Étudiant';
+    }
+
+    public function getStudentMiddleNameAttribute(): string
+    {
+        if ($this->student) {
+            return (string) ($this->student->middle_name ?? '-');
+        }
+
+        $parts = preg_split('/\s+/', trim((string) $this->external_student_name)) ?: [];
+
+        return count($parts) >= 3 ? $parts[1] : '-';
+    }
+
+    public function getStudentFirstNameAttribute(): string
+    {
+        if ($this->student) {
+            return (string) $this->student->first_name;
+        }
+
+        $parts = preg_split('/\s+/', trim((string) $this->external_student_name)) ?: [];
+        if (count($parts) >= 3) {
+            return implode(' ', array_slice($parts, 2));
+        }
+
+        return $parts[1] ?? '-';
     }
 
     /**

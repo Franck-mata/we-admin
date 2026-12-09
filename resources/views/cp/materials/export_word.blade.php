@@ -70,33 +70,36 @@
     <table>
         <thead>
             <tr>
-                <th class="text-center" style="width: 40px;">N°</th>
-                <th>Nom, Post-nom & Prénom</th>
-                <th>Matricule</th>
+                <th class="text-center" style="width: 35px;">N°</th>
+                <th>Nom</th>
+                <th>Postnom</th>
+                <th>Prénom</th>
                 <th>Date Paiement</th>
                 <th class="text-center">Montant Versé</th>
-                <th class="text-center">Statut</th>
+                <th class="text-center">Statut Remise</th>
             </tr>
         </thead>
         <tbody>
             @forelse($items as $index => $item)
+                @php $order = $item->order; @endphp
                 <tr>
                     <td class="text-center">{{ $index + 1 }}</td>
-                    <td><strong>{{ $item->order->student_display_name }}</strong></td>
-                    <td>{{ $item->order->student_display_matricule ?? '-' }}</td>
+                    <td><strong>{{ $order->student_last_name }}</strong></td>
+                    <td>{{ $order->student_middle_name }}</td>
+                    <td>{{ $order->student_first_name }}</td>
                     <td>{{ $item->validated_at?->format('d/m/Y H:i') ?? '-' }}</td>
                     <td class="text-center">{{ number_format($item->unit_price, 2) }} $</td>
-                    <td class="text-center">Payé & Validé</td>
+                    <td class="text-center">{{ $item->is_delivered ? 'Payé & Obtenu' : 'Payé (À remettre)' }}</td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="6" class="text-center">Aucun souscripteur enregistré pour le moment.</td>
+                    <td colspan="7" class="text-center">Aucun souscripteur enregistré pour le moment.</td>
                 </tr>
             @endforelse
         </tbody>
         <tfoot>
             <tr class="total-row">
-                <td colspan="4" style="text-align: right;">TOTAL GÉNÉRAL PERÇU :</td>
+                <td colspan="5" style="text-align: right;">TOTAL GÉNÉRAL PERÇU :</td>
                 <td class="text-center">{{ number_format($items->sum('unit_price'), 2) }} $</td>
                 <td></td>
             </tr>

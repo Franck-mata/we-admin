@@ -171,9 +171,13 @@ Route::middleware('auth')->group(function () {
         Route::get('/materials', [MaterialOrderController::class, 'index'])->name('materials.index');
         Route::post('/materials/courses', [MaterialOrderController::class, 'storeCourse'])->name('materials.courses.store');
         Route::patch('/materials/courses/{course}', [MaterialOrderController::class, 'updateCourse'])->name('materials.courses.update');
+        Route::patch('/materials/courses/{course}/toggle-orders', [MaterialOrderController::class, 'toggleCourseOrders'])->name('materials.courses.toggle-orders');
+        Route::post('/materials/courses/toggle-all-orders', [MaterialOrderController::class, 'toggleAllCoursesOrders'])->name('materials.courses.toggle-all-orders');
         Route::delete('/materials/courses/{course}', [MaterialOrderController::class, 'destroyCourse'])->name('materials.courses.destroy');
         Route::post('/materials/orders/manual', [MaterialOrderController::class, 'storeManualSale'])->name('materials.orders.manual');
         Route::post('/materials/orders/{order}/validate', [MaterialOrderController::class, 'validateOrder'])->name('materials.orders.validate');
+        Route::post('/materials/orders/{order}/deliver', [MaterialOrderController::class, 'deliverOrder'])->name('materials.orders.deliver');
+        Route::post('/materials/items/{item}/deliver', [MaterialOrderController::class, 'deliverItem'])->name('materials.items.deliver');
         Route::post('/materials/orders/{order}/cancel', [MaterialOrderController::class, 'cancelOrder'])->name('materials.orders.cancel');
         Route::get('/materials/courses/{course}/report', [MaterialOrderController::class, 'courseReport'])->name('materials.courses.report');
         Route::get('/materials/courses/{course}/export-word', [MaterialOrderController::class, 'exportWord'])->name('materials.courses.export-word');
@@ -213,6 +217,8 @@ Route::middleware('auth')->group(function () {
                 ->name('cp.qr-token');
             Route::get('/cp/today', [CpApiController::class, 'todayAttendances'])->name('cp.today');
             Route::post('/cp/attendances/manual', [CpApiController::class, 'storeManualAttendance'])->name('cp.attendances.manual');
+            Route::get('/cp/students/search', [CpApiController::class, 'searchStudents'])->name('cp.students.search');
+            Route::get('/cp/users/search', [CpApiController::class, 'searchUsers'])->name('cp.users.search');
         });
 
         // Étudiant

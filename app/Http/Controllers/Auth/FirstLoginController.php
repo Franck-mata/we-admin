@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\FirstLoginRequest;
 use App\Models\User;
 use App\Services\NameNormalizer;
+use App\Services\TeamsMatchingService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -64,6 +65,8 @@ class FirstLoginController extends Controller
                 ]);
             }
         });
+
+        app(TeamsMatchingService::class)->syncForUser($user->fresh());
 
         return redirect()->route('cp.dashboard')->with('status', 'Votre profil a été confirmé et votre mot de passe a été mis à jour avec succès.');
     }

@@ -1,4 +1,4 @@
-﻿@extends('layouts.app')
+@extends('layouts.app')
 
 @section('title', 'Commander des Supports de Cours - WeAdmin')
 @section('page-title', 'Mes Supports de Cours')
@@ -9,37 +9,48 @@
     <!-- Formulaire de commande de supports -->
     <div class="col-lg-5">
         <div class="card shadow-sm border-0 h-100">
-            <div class="card-header bg-primary text-white py-3">
+            <div class="card-header bg-primary text-white py-3 d-flex justify-content-between align-items-center">
                 <h5 class="card-title m-0 fw-bold">
                     <i class="bi bi-cart-plus me-1"></i> Commander un nouveau support
                 </h5>
+                <span class="badge bg-light text-primary">{{ auth()->user()->auditoire?->code ?? 'AP2A' }}</span>
             </div>
             <div class="card-body p-4">
                 @if($availableCourses->isEmpty())
                     <div class="text-center py-4 text-muted">
                         <i class="bi bi-folder-x fs-1 mb-2"></i>
-                        <p>Aucun support de cours n'est actuellement disponible à la commande.</p>
+                        <p>Aucun support de cours n'est actuellement disponible pour votre auditoire.</p>
                     </div>
                 @else
                     <form action="{{ route('student.materials.orders.store') }}" method="POST" id="order-form">
                         @csrf
                         <p class="small text-muted mb-3">
-                            Sélectionnez les supports de cours que vous souhaitez commander. Le montant est calculé automatiquement à <strong>10 $</strong> par support.
+                            Supports de votre auditoire (<strong>{{ auth()->user()->auditoire?->code ?? 'AP2A' }}</strong>). Vous ne pouvez commander chaque support qu'une seule fois.
                         </p>
 
                         <div class="list-group mb-3">
                             @foreach($availableCourses as $course)
                                 @php
-                                    $alreadyPurchased = in_array($course->id, $purchasedMaterialIds ?? []);
+                                    $alreadyDelivered = in_array($course->id, $deliveredMaterialIds ?? [], true);
+                                    $alreadyPurchased = in_array($course->id, $purchasedMaterialIds ?? [], true);
+                                    $alreadyPending = in_array($course->id, $pendingMaterialIds ?? [], true);
+                                    $isPaused = ! $course->orders_open;
+                                    $isBlocked = $alreadyDelivered || $alreadyPurchased || $alreadyPending || $isPaused;
                                 @endphp
-                                <label class="list-group-item d-flex justify-content-between align-items-center {{ $alreadyPurchased ? 'bg-light text-muted' : 'cursor-pointer' }}">
+                                <label class="list-group-item d-flex justify-content-between align-items-center {{ $isBlocked ? 'bg-light text-muted' : 'cursor-pointer' }}">
                                     <div class="d-flex align-items-center">
-                                        <input class="form-check-input me-3 course-checkbox" type="checkbox" name="course_ids[]" value="{{ $course->id }}" data-price="{{ $course->price }}" {{ $alreadyPurchased ? 'disabled' : '' }}>
+                                        <input class="form-check-input me-3 course-checkbox" type="checkbox" name="course_ids[]" value="{{ $course->id }}" data-price="{{ $course->price }}" {{ $isBlocked ? 'disabled' : '' }}>
                                         <div>
                                             <div class="fw-bold">
                                                 {{ $course->title }}
-                                                @if($alreadyPurchased)
-                                                    <span class="badge bg-success ms-1 small"><i class="bi bi-check-circle me-1"></i>Déjà Obtenu</span>
+                                                @if($alreadyDelivered)
+                                                    <span class="badge bg-success ms-1 small"><i class="bi bi-check-circle-fill me-1"></i>Déjà obtenu</span>
+                                                @elseif($alreadyPurchased)
+                                                    <span class="badge bg-info text-dark ms-1 small"><i class="bi bi-cash-coin me-1"></i>Payé — À retirer</span>
+                                                @elseif($alreadyPending)
+                                                    <span class="badge bg-warning text-dark ms-1 small"><i class="bi bi-hourglass-split me-1"></i>Commande en attente</span>
+                                                @elseif($isPaused)
+                                                    <span class="badge bg-secondary ms-1 small"><i class="bi bi-pause-circle me-1"></i>Commandes interrompues</span>
                                                 @endif
                                             </div>
                                             @if($course->code)
@@ -66,7 +77,7 @@
 
                         <div class="alert alert-info small mb-3">
                             <i class="bi bi-info-circle me-1"></i>
-                            Votre commande aura une validité de <strong>72 heures</strong>. Le paiement s'effectue directement auprès du CP ou CPA.
+                            Votre commande aura une validité de <strong>72 heures</strong>. Le paiement et le retrait s'effectuent auprès de votre CP ou CPA.
                         </div>
 
                         <button type="submit" class="btn btn-primary w-100 py-2 fw-bold" id="submit-order-btn" disabled>
@@ -83,23 +94,34 @@
         <div class="card shadow-sm border-0 h-100">
             <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
                 <h5 class="card-title m-0 fw-bold text-dark">
-                    <i class="bi bi-clock-history me-1 text-primary"></i> Mes commandes et supports achetés
+                    <i class="bi bi-clock-history me-1 text-primary"></i> Mes commandes et supports
                 </h5>
-                <span class="badge bg-success">{{ count($purchasedMaterialIds ?? []) }} obtenu(s)</span>
+                <div class="d-flex gap-1">
+                    <span class="badge bg-info text-dark">{{ count($purchasedMaterialIds ?? []) }} payé(s)</span>
+                    <span class="badge bg-success">{{ count($deliveredMaterialIds ?? []) }} obtenu(s)</span>
+                </div>
             </div>
             <div class="card-body p-4">
-                <!-- Récapitulatif des cours obtenus vs non obtenus -->
+                <!-- Récapitulatif -->
                 <div class="mb-4 p-3 bg-light rounded border">
-                    <h6 class="fw-bold mb-2 small text-dark"><i class="bi bi-pie-chart-fill me-1 text-primary"></i> Récapitulatif de mes supports de cours :</h6>
+                    <h6 class="fw-bold mb-2 small text-dark"><i class="bi bi-pie-chart-fill me-1 text-primary"></i> Récapitulatif de mes supports :</h6>
                     <div class="d-flex flex-wrap gap-2">
                         @foreach($availableCourses as $c)
-                            @if(in_array($c->id, $purchasedMaterialIds ?? []))
+                            @if(in_array($c->id, $deliveredMaterialIds ?? [], true))
                                 <span class="badge bg-success p-2">
-                                    <i class="bi bi-check-circle me-1"></i> {{ $c->title }}
+                                    <i class="bi bi-check-circle-fill me-1"></i> {{ $c->title }} (Obtenu)
+                                </span>
+                            @elseif(in_array($c->id, $purchasedMaterialIds ?? [], true))
+                                <span class="badge bg-info text-dark p-2">
+                                    <i class="bi bi-cash-coin me-1"></i> {{ $c->title }} (Payé — À retirer)
+                                </span>
+                            @elseif(in_array($c->id, $pendingMaterialIds ?? [], true))
+                                <span class="badge bg-warning text-dark p-2">
+                                    <i class="bi bi-hourglass-split me-1"></i> {{ $c->title }} (En attente)
                                 </span>
                             @else
                                 <span class="badge bg-white text-secondary border p-2">
-                                    <i class="bi bi-dash-circle me-1 text-muted"></i> {{ $c->title }} (Non acheté)
+                                    <i class="bi bi-dash-circle me-1 text-muted"></i> {{ $c->title }} (Non commandé)
                                 </span>
                             @endif
                         @endforeach
@@ -132,9 +154,11 @@
                                             <div class="d-flex flex-column gap-1">
                                                 @foreach($order->items as $item)
                                                     <div class="d-flex align-items-center justify-content-between p-1 bg-light rounded border">
-                                                        <span class="small fw-semibold">{{ $item->material->title }}</span>
-                                                        @if($item->status === 'validated')
-                                                            <span class="badge bg-success small"><i class="bi bi-check me-1"></i> Payé</span>
+                                                        <span class="small fw-semibold">{{ $item->material?->title ?? 'Support supprimé' }}</span>
+                                                        @if($item->status === 'validated' && $item->is_delivered)
+                                                            <span class="badge bg-success small"><i class="bi bi-check-all me-1"></i> Payé & Obtenu</span>
+                                                        @elseif($item->status === 'validated')
+                                                            <span class="badge bg-info text-dark small"><i class="bi bi-cash-coin me-1"></i> Payé (À retirer)</span>
                                                         @elseif($item->status === 'pending')
                                                             <span class="badge bg-warning text-dark small">En attente</span>
                                                         @elseif($item->status === 'expired')
@@ -154,7 +178,7 @@
                                         </td>
                                         <td>
                                             @if($order->status === 'validated')
-                                                <span class="badge bg-success"><i class="bi bi-check-circle-fill me-1"></i> Complète</span>
+                                                <span class="badge bg-success"><i class="bi bi-check-circle-fill me-1"></i> Paiement complet</span>
                                             @elseif($order->status === 'partially_validated')
                                                 <span class="badge bg-info text-dark">Partielle</span>
                                                 @if($order->expires_at && now()->lessThan($order->expires_at))
@@ -223,4 +247,3 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 </script>
 @endpush
-

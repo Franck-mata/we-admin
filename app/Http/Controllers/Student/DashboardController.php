@@ -26,12 +26,20 @@ class DashboardController extends Controller
         $user = $request->user();
         $student = Student::where('user_id', $user->id)->first();
         $auditoireId = $user->auditoire_id ?? $student?->auditoire_id;
-        $activeSession = $this->sessionStateService->getActiveOpenSession(null, null, null, $auditoireId);
+        $openMainSession = $this->sessionStateService->getActiveOpenSession(null, null, 'main', $auditoireId);
+        $openActivitySession = $this->sessionStateService->getActiveOpenSession(null, null, 'activity', $auditoireId);
+        $activeSession = $openMainSession ?? $openActivitySession;
 
-        // Vérifie si l'étudiant a déjà scanné ou a une présence dans la séance active
+        // Vérifie si l'étudiant a déjà scanné ou a une présence dans la séance active (cours ou activité)
         $activeAttendance = null;
         if ($activeSession && $student) {
             $activeAttendance = Attendance::where('class_session_id', $activeSession->id)
+                ->where('student_id', $student->id)
+                ->first();
+        }
+        $activeActivityAttendance = null;
+        if ($openActivitySession && $student) {
+            $activeActivityAttendance = Attendance::where('class_session_id', $openActivitySession->id)
                 ->where('student_id', $student->id)
                 ->first();
         }
@@ -90,7 +98,10 @@ class DashboardController extends Controller
         return view('student.dashboard', [
             'student' => $student,
             'activeSession' => $activeSession,
+            'openMainSession' => $openMainSession,
+            'openActivitySession' => $openActivitySession,
             'activeAttendance' => $activeAttendance,
+            'activeActivityAttendance' => $activeActivityAttendance,
             'hasScannedActiveSession' => $hasScannedActiveSession,
             'stats' => $stats,
             'recentSessions' => $recentSessions,
@@ -106,10 +117,14 @@ class DashboardController extends Controller
         $user = $request->user();
         $student = Student::where('user_id', $user->id)->first();
         $auditoireId = $user->auditoire_id ?? $student?->auditoire_id;
-        $activeSession = $this->sessionStateService->getActiveOpenSession(null, null, null, $auditoireId);
+        $openMainSession = $this->sessionStateService->getActiveOpenSession(null, null, 'main', $auditoireId);
+        $openActivitySession = $this->sessionStateService->getActiveOpenSession(null, null, 'activity', $auditoireId);
+        $activeSession = $openMainSession ?? $openActivitySession;
 
         return view('student.scan', [
             'activeSession' => $activeSession,
+            'openMainSession' => $openMainSession,
+            'openActivitySession' => $openActivitySession,
         ]);
     }
 

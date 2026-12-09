@@ -1,4 +1,4 @@
-﻿@extends('layouts.app')
+@extends('layouts.app')
 
 @section('title', 'Projection QR Code - WeAdmin')
 @section('page-title', 'QR Code de présence (Séance en direct)')
@@ -155,18 +155,13 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function handleGeoError(err) {
-        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-        let guide = '';
-
-        if (isIOS) {
-            guide = '<strong>Sur iPhone :</strong> Rendez-vous dans <em>Réglages > Confidentialité et sécurité > Service de localisation > Safari</em>, choisissez « Lorsque l\'app est active » et activez impérativement la <strong>Position précise</strong>.';
-        } else {
-            guide = '<strong>Sur Android :</strong> Autorisez la localisation dans les paramètres du site (icône cadenas à gauche de l\'URL) et activez la <strong>Précision de la localisation Google</strong>.';
-        }
+        const guide = window.WeAdminGeo
+            ? window.WeAdminGeo.getTroubleshootingGuide(err?.code)
+            : 'Autorisez la géolocalisation dans les paramètres de votre navigateur et activez le GPS du téléphone.';
 
         let message = 'Impossible d\'obtenir votre position géographique.';
         if (err.code === 1) {
-            message = 'L\'autorisation de géolocalisation a été refusée.';
+            message = 'L\'autorisation de géolocalisation a été refusée. Elle est strictement obligatoire.';
         } else if (err.code === 2) {
             message = 'Position indisponible. Déplacez-vous près d\'une fenêtre ou à l\'extérieur pour capter le signal GPS.';
         } else if (err.code === 3) {
@@ -198,19 +193,22 @@ document.addEventListener('DOMContentLoaded', function () {
             qrActiveZone.classList.add('d-none');
         }
 
-        const acquirePosition = cachedCoords 
+        const acquirePosition = cachedCoords
             ? Promise.resolve(cachedCoords)
-            : window.WeAdminLocation.getPrecisePosition(Number(@json($activeSession->course->settings->geo_max_accuracy_m ?? 50)))
+            : window.WeAdminLocation.getPrecisePosition(Number(@json($activeSession->course->settings->geo_max_accuracy_m ?? 250)), 10000, true)
                 .then(position => {
-                    if (position) {
-                        cachedCoords = {
-                            lat: position.coords.latitude,
-                            lng: position.coords.longitude,
-                            accuracy: position.coords.accuracy,
-                            altitude: position.coords.altitude ?? null,
-                            altitude_accuracy: position.coords.altitudeAccuracy ?? null
-                        };
+                    if (!position || !position.coords) {
+                        const err = new Error('Coordonnées GPS indisponibles.');
+                        err.code = 2;
+                        throw err;
                     }
+                    cachedCoords = {
+                        lat: position.coords.latitude,
+                        lng: position.coords.longitude,
+                        accuracy: position.coords.accuracy,
+                        altitude: position.coords.altitude ?? null,
+                        altitude_accuracy: position.coords.altitudeAccuracy ?? null
+                    };
                     return cachedCoords;
                 });
 

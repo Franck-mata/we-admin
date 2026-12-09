@@ -77,20 +77,30 @@ window.WeAdminLocation = {
 
     /**
      * Tente de récupérer la position GPS précise de l'utilisateur avec la stratégie 2-temps de WeAdminGeo.
+     * Propage l'erreur si `throwOnError` est true ou si l'utilisateur refuse explicitement la localisation.
      *
-     * @param {number} maxAccuracy - Précision souhaitée en mètres (ex: 200m)
+     * @param {number} maxAccuracy - Précision souhaitée en mètres (ex: 250m)
      * @param {number} timeoutMs - Temps d'attente maximum pour l'écoute GPS (défaut: 10s)
+     * @param {boolean} throwOnError - Rejeter la promesse si le GPS échoue ou est refusé
      * @returns {Promise<GeolocationPosition|null>}
      */
-    async getPrecisePosition(maxAccuracy = 250, timeoutMs = 10000) {
+    async getPrecisePosition(maxAccuracy = 250, timeoutMs = 10000, throwOnError = false) {
         try {
             const pos = await window.WeAdminGeo.acquirePosition({ maxAccuracy });
             if (pos) {
                 return await window.WeAdminLocation.withAltitude(pos);
             }
+            if (throwOnError) {
+                const err = new Error('Position GPS indisponible.');
+                err.code = 2;
+                throw err;
+            }
             return null;
         } catch (err) {
             console.warn('[WeAdminLocation] Échec acquisition GPS :', err);
+            if (throwOnError || (err && err.code === 1)) {
+                throw err;
+            }
             return null;
         }
     }

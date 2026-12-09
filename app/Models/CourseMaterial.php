@@ -19,11 +19,13 @@ class CourseMaterial extends Model
         'price',
         'created_by',
         'is_active',
+        'orders_open',
     ];
 
     protected $casts = [
         'price' => 'decimal:2',
         'is_active' => 'boolean',
+        'orders_open' => 'boolean',
     ];
 
     public function auditoire(): BelongsTo

@@ -74,13 +74,14 @@ class ActivitySessionController extends Controller
             'lat' => ['nullable', 'numeric'],
             'lng' => ['nullable', 'numeric'],
             'radius_m' => ['nullable', 'numeric', 'min:10', 'max:1000'],
+            'max_accuracy_m' => ['nullable', 'numeric', 'min:20', 'max:500'],
         ]);
 
         $mode = $request->input('activity_mode');
         $course = null;
 
         if ($mode === 'existing') {
-            $course = Course::findOrFail($request->input('course_id'));
+            $course = Course::with('settings')->findOrFail($request->input('course_id'));
             if ($request->user()->auditoire_id && $course->auditoire_id && (int) $course->auditoire_id !== (int) $request->user()->auditoire_id) {
                 abort(403, 'Cette activité appartient à un autre auditoire.');
             }
@@ -100,7 +101,7 @@ class ActivitySessionController extends Controller
                 return back()->with('error', "L'activité \"{$existing->title}\" existe déjà. Veuillez la sélectionner dans la liste.");
             }
 
-            $mainCourse = Course::first();
+            $mainCourse = Course::where('type', 'main')->first() ?? Course::first();
 
             $course = Course::create([
                 'title' => $title,
@@ -114,13 +115,13 @@ class ActivitySessionController extends Controller
                 'promotion' => $request->user()->auditoire?->code ?? $mainCourse?->promotion ?? 'AP2A',
             ]);
 
-            // Copier ou initialiser les réglages par défaut du cours pour cette activité
+            // Réglages GPS strictement indépendants pour cette activité (sans copier les coordonnées du cours du prof)
             CourseSetting::create([
                 'course_id' => $course->id,
-                'geo_lat' => (float) ($request->input('lat') ?? $mainCourse?->settings?->geo_lat ?? -4.3267),
-                'geo_lng' => (float) ($request->input('lng') ?? $mainCourse?->settings?->geo_lng ?? 15.3022),
-                'geo_radius_m' => (int) ($request->input('radius_m') ?? 100),
-                'geo_max_accuracy_m' => 50,
+                'geo_lat' => $request->filled('lat') ? (float) $request->input('lat') : 0.0,
+                'geo_lng' => $request->filled('lng') ? (float) $request->input('lng') : 0.0,
+                'geo_radius_m' => (int) ($request->input('radius_m') ?? 150),
+                'geo_max_accuracy_m' => (int) ($request->input('max_accuracy_m') ?? 250),
                 'grading_tolerance_minutes' => 30,
                 'grading_step_minutes' => 30,
                 'grading_penalty_half_points' => 2,
@@ -129,6 +130,7 @@ class ActivitySessionController extends Controller
                 'qr_ttl_seconds' => 15,
                 'qr_grace_slots' => 1,
             ]);
+            $course->load('settings');
         }
 
         $today = Carbon::today(config('app.timezone'));
@@ -142,13 +144,28 @@ class ActivitySessionController extends Controller
             $endsAt->addHours(4);
         }
 
-        $mainCourse = Course::where('type', 'main')->first() ?? Course::first();
-        $fallbackLat = (float) ($mainCourse?->settings?->geo_lat ?? -4.3267);
-        $fallbackLng = (float) ($mainCourse?->settings?->geo_lng ?? 15.3022);
+        $hasCustomCoords = $request->filled('lat') && $request->filled('lng');
+        $actSettings = $course->settings;
+        $hasStoredActCoords = $actSettings && ((float) $actSettings->geo_lat !== 0.0 || (float) $actSettings->geo_lng !== 0.0);
 
-        $lat = $request->filled('lat') ? (float) $request->input('lat') : $fallbackLat;
-        $lng = $request->filled('lng') ? (float) $request->input('lng') : $fallbackLng;
-        $radius = $request->filled('radius_m') ? (float) $request->input('radius_m') : 100;
+        $lat = $hasCustomCoords
+            ? (float) $request->input('lat')
+            : ($hasStoredActCoords ? (float) $actSettings->geo_lat : null);
+        $lng = $hasCustomCoords
+            ? (float) $request->input('lng')
+            : ($hasStoredActCoords ? (float) $actSettings->geo_lng : null);
+        $radius = $request->filled('radius_m')
+            ? (float) $request->input('radius_m')
+            : (float) ($actSettings?->geo_radius_m ?? 150);
+
+        if ($hasCustomCoords && $actSettings) {
+            $actSettings->update([
+                'geo_lat' => $lat,
+                'geo_lng' => $lng,
+                'geo_radius_m' => (int) $radius,
+                'geo_max_accuracy_m' => (int) ($request->input('max_accuracy_m') ?? $actSettings->geo_max_accuracy_m ?? 250),
+            ]);
+        }
 
         $session = ClassSession::create([
             'course_id' => $course->id,
@@ -359,6 +376,8 @@ class ActivitySessionController extends Controller
             'title' => ['nullable', 'string', 'max:150'],
             'starts_at' => ['required', 'date_format:H:i'],
             'ends_at' => ['required', 'date_format:H:i'],
+            'lat' => ['nullable', 'numeric'],
+            'lng' => ['nullable', 'numeric'],
             'radius_m' => ['nullable', 'numeric', 'min:10', 'max:1000'],
         ]);
 
@@ -378,11 +397,25 @@ class ActivitySessionController extends Controller
             ]);
         }
 
+        $newLat = $request->filled('lat') ? (float) $validated['lat'] : $session->lat;
+        $newLng = $request->filled('lng') ? (float) $validated['lng'] : $session->lng;
+        $newRadius = $validated['radius_m'] ?? $session->radius_m;
+
         $session->update([
             'starts_at' => $startsAt,
             'ends_at' => $endsAt,
-            'radius_m' => $validated['radius_m'] ?? $session->radius_m,
+            'lat' => $newLat,
+            'lng' => $newLng,
+            'radius_m' => $newRadius,
         ]);
+
+        if ($session->course && $session->course->type === 'activity' && $session->course->settings) {
+            $session->course->settings->update([
+                'geo_lat' => $newLat ?? $session->course->settings->geo_lat,
+                'geo_lng' => $newLng ?? $session->course->settings->geo_lng,
+                'geo_radius_m' => (int) ($newRadius ?? $session->course->settings->geo_radius_m),
+            ]);
+        }
 
         return back()->with('success', 'Séance d\'activité mise à jour avec succès.');
     }

@@ -6,6 +6,7 @@ use App\Http\Requests\UpdateProfileRequest;
 use App\Models\Course;
 use App\Models\Student;
 use App\Services\NameNormalizer;
+use App\Services\TeamsMatchingService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Hash;
@@ -99,6 +100,8 @@ class ProfileController extends Controller
             }
             $course->save();
         }
+
+        app(TeamsMatchingService::class)->syncForUser($user->fresh());
 
         return redirect()->route('profile.show')->with('success', 'Votre profil a été mis à jour avec succès.');
     }

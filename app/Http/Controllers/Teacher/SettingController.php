@@ -13,7 +13,7 @@ class SettingController extends Controller
 {
     public function edit(): View
     {
-        $course = Course::with('settings')->firstOrFail();
+        $course = Course::where('type', 'main')->with('settings')->first() ?? Course::with('settings')->firstOrFail();
         $settings = $course->settings;
 
         return view('teacher.settings.index', [
@@ -24,7 +24,7 @@ class SettingController extends Controller
 
     public function update(UpdateSettingsRequest $request): RedirectResponse
     {
-        $course = Course::with('settings')->firstOrFail();
+        $course = Course::where('type', 'main')->with('settings')->first() ?? Course::with('settings')->firstOrFail();
 
         $course->settings->update($request->validated());
 

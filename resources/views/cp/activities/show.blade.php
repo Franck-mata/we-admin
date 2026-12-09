@@ -37,7 +37,9 @@
             <table class="table table-hover align-middle mb-0">
                 <thead class="table-light">
                     <tr>
-                        <th>Nom et Prénom</th>
+                        <th>Nom</th>
+                        <th>Postnom</th>
+                        <th>Prénom</th>
                         <th>Cote /10</th>
                         <th>Heure d'arrivée</th>
                         <th>Statut</th>
@@ -46,7 +48,9 @@
                 <tbody>
                     @forelse($attendances as $att)
                         <tr>
-                            <td class="fw-bold">{{ $att->student->full_name }}</td>
+                            <td class="fw-bold">{{ $att->student->last_name }}</td>
+                            <td>{{ $att->student->middle_name ?? '-' }}</td>
+                            <td>{{ $att->student->first_name }}</td>
                             <td><span class="badge bg-primary fs-6">{{ $att->score }}/10</span></td>
                             <td>{{ $att->arrived_at->format('H:i:s') }}</td>
                             <td>
@@ -61,7 +65,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="4" class="text-center py-4 text-muted">
+                            <td colspan="6" class="text-center py-4 text-muted">
                                 Aucun scan enregistré pour cette séance.
                             </td>
                         </tr>

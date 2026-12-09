@@ -27,6 +27,7 @@ class MaterialOrderService
             'price' => isset($data['price']) ? (float) $data['price'] : 10.00,
             'created_by' => $user->id,
             'is_active' => true,
+            'orders_open' => true,
         ]);
     }
 
@@ -55,7 +56,13 @@ class MaterialOrderService
             }
         }
 
-        // Vérification anti-doublon stricte : un étudiant ne peut commander/obtenir qu'une seule fois le même support
+        // Vérifier qu'aucun cours sélectionné n'a ses commandes suspendues par le CP
+        $closedMaterial = $materials->first(fn (CourseMaterial $m) => ! $m->orders_open);
+        if ($closedMaterial) {
+            throw new InvalidArgumentException("Les commandes pour le support « {$closedMaterial->title} » sont actuellement interrompues.");
+        }
+
+        // Vérification anti-doublon stricte : une seule commande / obtention autorisée par support
         $existingItem = MaterialOrderItem::with('material')
             ->whereIn('course_material_id', $materials->pluck('id'))
             ->whereIn('status', ['pending', 'validated'])
@@ -64,9 +71,13 @@ class MaterialOrderService
 
         if ($existingItem) {
             $title = $existingItem->material?->title ?? 'ce support';
-            $msg = $existingItem->status === 'validated'
-                ? "Vous avez déjà obtenu le support « {$title} ». Une seule commande par support est autorisée."
-                : "Vous avez déjà une commande en attente pour le support « {$title} ».";
+            if ($existingItem->status === 'validated') {
+                $msg = $existingItem->is_delivered
+                    ? "Vous avez déjà obtenu le support « {$title} ». Une seule commande par support est autorisée."
+                    : "Vous avez déjà validé/payé le support « {$title} » (en attente de remise). Impossible de recommander.";
+            } else {
+                $msg = "Vous avez déjà une commande en attente pour le support « {$title} ».";
+            }
             throw new InvalidArgumentException($msg);
         }
 
@@ -98,12 +109,17 @@ class MaterialOrderService
     }
 
     /**
-     * Valide tout ou partie d'une commande par le CP / CPA.
-     * Si validation partielle : les cours non validés reçoivent un délai de 24h avant expiration.
+     * Valide le paiement de tout ou partie d'une commande par le CP / CPA.
+     * Note : valider le paiement ne signifie pas que le support physique a déjà été remis,
+     * sauf si `$markDelivered === true` (ou remise ultérieure).
      */
-    public function validateOrder(MaterialOrder $order, User $validator, array $validatedItemIds): MaterialOrder
-    {
-        return DB::transaction(function () use ($order, $validator, $validatedItemIds) {
+    public function validateOrder(
+        MaterialOrder $order,
+        User $validator,
+        array $validatedItemIds,
+        bool $markDelivered = false
+    ): MaterialOrder {
+        return DB::transaction(function () use ($order, $validator, $validatedItemIds, $markDelivered) {
             $items = $order->items;
             $allValidated = true;
             $hasAnyValidated = false;
@@ -111,11 +127,19 @@ class MaterialOrderService
 
             foreach ($items as $item) {
                 if (in_array($item->id, $validatedItemIds, false)) {
-                    $item->update([
+                    $updateData = [
                         'status' => 'validated',
                         'validated_by' => $validator->id,
-                        'validated_at' => $now,
-                    ]);
+                        'validated_at' => $item->validated_at ?? $now,
+                    ];
+
+                    if ($markDelivered) {
+                        $updateData['is_delivered'] = true;
+                        $updateData['delivered_at'] = $item->delivered_at ?? $now;
+                        $updateData['delivered_by'] = $validator->id;
+                    }
+
+                    $item->update($updateData);
                     $hasAnyValidated = true;
                 } else {
                     $allValidated = false;
@@ -143,8 +167,43 @@ class MaterialOrderService
     }
 
     /**
+     * Marque un item payé comme physiquement remis à l'étudiant (Support obtenu) ou annule la remise.
+     */
+    public function markItemDelivered(MaterialOrderItem $item, User $actor, bool $delivered = true): MaterialOrderItem
+    {
+        if ($item->status !== 'validated') {
+            throw new InvalidArgumentException('Le paiement de ce support doit d\'abord être validé avant de marquer sa remise.');
+        }
+
+        $item->update([
+            'is_delivered' => $delivered,
+            'delivered_at' => $delivered ? Carbon::now() : null,
+            'delivered_by' => $delivered ? $actor->id : null,
+        ]);
+
+        return $item->fresh();
+    }
+
+    /**
+     * Marque tous les supports validés d'une commande comme physiquement remis (Obtenus).
+     */
+    public function markOrderDelivered(MaterialOrder $order, User $actor): int
+    {
+        $now = Carbon::now();
+
+        return $order->items()
+            ->where('status', 'validated')
+            ->where('is_delivered', false)
+            ->update([
+                'is_delivered' => true,
+                'delivered_at' => $now,
+                'delivered_by' => $actor->id,
+            ]);
+    }
+
+    /**
      * Ajoute manuellement un achat de support par le CP/CPA pour un étudiant (inscrit ou externe).
-     * La commande est immédiatement validée.
+     * La commande est immédiatement validée (paiement) ; la remise physique peut être immédiate ou ultérieure.
      */
     public function recordManualSale(User $validator, array $data): MaterialOrder
     {
@@ -161,6 +220,7 @@ class MaterialOrderService
         $studentId = ! empty($data['student_id']) ? (int) $data['student_id'] : null;
         $externalName = ! empty($data['external_student_name']) ? trim($data['external_student_name']) : null;
         $externalMatricule = ! empty($data['external_student_matricule']) ? trim($data['external_student_matricule']) : null;
+        $markDelivered = ! empty($data['mark_delivered']);
 
         if (! $studentId && empty($externalName)) {
             throw new InvalidArgumentException('Veuillez sélectionner un étudiant inscrit ou saisir le nom complet d\'un étudiant externe.');
@@ -183,13 +243,13 @@ class MaterialOrderService
             if ($existingItem) {
                 $title = $existingItem->material?->title ?? 'ce support';
                 $msg = $existingItem->status === 'validated'
-                    ? "Cet étudiant a déjà obtenu le support « {$title} ». Impossible de le valider deux fois."
+                    ? "Cet étudiant a déjà validé ou obtenu le support « {$title} ». Impossible de le valider deux fois."
                     : "Cet étudiant a déjà une commande en attente pour « {$title} ». Validez sa commande depuis l'onglet En attente.";
                 throw new InvalidArgumentException($msg);
             }
         }
 
-        return DB::transaction(function () use ($validator, $materials, $studentId, $externalName, $externalMatricule) {
+        return DB::transaction(function () use ($validator, $materials, $studentId, $externalName, $externalMatricule, $markDelivered) {
             $now = Carbon::now();
             $totalAmount = $materials->sum('price');
 
@@ -214,6 +274,9 @@ class MaterialOrderService
                     'status' => 'validated',
                     'validated_by' => $validator->id,
                     'validated_at' => $now,
+                    'is_delivered' => $markDelivered,
+                    'delivered_at' => $markDelivered ? $now : null,
+                    'delivered_by' => $markDelivered ? $validator->id : null,
                 ]);
             }
 
@@ -271,6 +334,9 @@ class MaterialOrderService
 
             $order->items()->update([
                 'status' => 'cancelled',
+                'is_delivered' => false,
+                'delivered_at' => null,
+                'delivered_by' => null,
             ]);
 
             return $order->fresh(['items.material', 'student']);

@@ -323,7 +323,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
     async function captureTeacherGps() {
         if (!navigator.geolocation) {
-            alert('La géolocalisation n\'est pas supportée par votre navigateur.');
+            badge.className = 'badge bg-danger';
+            badge.textContent = 'Non supporté';
+            desc.innerHTML = window.WeAdminGeo ? window.WeAdminGeo.getTroubleshootingGuide(2) : 'Géolocalisation requise.';
             return false;
         }
 
@@ -332,7 +334,7 @@ document.addEventListener('DOMContentLoaded', function () {
         btnCapture.disabled = true;
 
         try {
-            const pos = await window.WeAdminLocation.getPrecisePosition(200, 7000);
+            const pos = await window.WeAdminLocation.getPrecisePosition(250, 10000, true);
             if (pos && pos.coords) {
                 latInput.value = pos.coords.latitude;
                 lngInput.value = pos.coords.longitude;
@@ -342,18 +344,16 @@ document.addEventListener('DOMContentLoaded', function () {
                 btnCapture.disabled = false;
                 btnCapture.innerHTML = '<i class="bi bi-arrow-repeat me-1"></i> Actualiser ma position';
                 return true;
-            } else {
-                throw new Error('Délai dépassé ou signal GPS trop faible.');
             }
+            throw new Error('Signal GPS indisponible.');
         } catch (e) {
             badge.className = 'badge bg-danger';
-            badge.textContent = 'Échec capture';
+            badge.textContent = 'GPS requis';
             btnCapture.disabled = false;
-            const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-            let guide = isIOS 
-                ? 'Sur iPhone : Réglages > Safari > Emplacement > Autoriser + Activer Position exacte.' 
-                : 'Sur Android : Autorisez la localisation dans les paramètres du site (cadenas URL) et activez la localisation de haute précision.';
-            desc.innerHTML = `<span class="text-danger fw-bold"><i class="bi bi-exclamation-triangle me-1"></i> Localisation refusée ou indisponible.</span><br><small class="text-muted">${guide}</small>`;
+            const guide = window.WeAdminGeo
+                ? window.WeAdminGeo.getTroubleshootingGuide(e?.code)
+                : 'Autorisez la localisation dans votre navigateur.';
+            desc.innerHTML = `<span class="text-danger fw-bold"><i class="bi bi-exclamation-triangle me-1"></i> Localisation obligatoire refusée ou indisponible.</span><div class="mt-2">${guide}</div>`;
             return false;
         }
     }
@@ -364,16 +364,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
     if (form) {
         form.addEventListener('submit', async function (e) {
-            // Si pas encore capturé, on tente une capture rapide avant d'ouvrir
-            if (!latInput.value && navigator.geolocation) {
+            if (!latInput.value || !lngInput.value) {
                 e.preventDefault();
                 const captured = await captureTeacherGps();
-                if (!captured) {
-                    if (!confirm('La position GPS n\'a pas pu être capturée avec certitude. Voulez-vous tout de même ouvrir la séance avec les coordonnées par défaut du campus ?')) {
-                        return;
-                    }
+                if (captured) {
+                    form.submit();
                 }
-                form.submit();
             }
         });
     }

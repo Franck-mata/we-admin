@@ -86,18 +86,30 @@
                 </span>
                 <h1 class="fw-bold mb-1 fs-3 fs-md-2">{{ $activeSession->course->title }}</h1>
                 <p class="text-white-50 small mb-0">Scannez ce QR Code avec votre téléphone pour valider votre présence</p>
-                <div id="gps-status-badge" class="small text-success mt-1">
-                    <i class="bi bi-geo-alt-fill me-1"></i> Position GPS de la salle activée (Rayon : {{ (int)($activeSession->radius_m ?? 100) }}m)
+                <div id="gps-status-badge" class="small text-info mt-1">
+                    <i class="bi bi-geo-alt-fill me-1"></i> Coordonnées indépendantes de cette activité (Rayon : {{ (int)($activeSession->radius_m ?? $activeSession->course->settings->geo_radius_m ?? 150) }}m)
                 </div>
             </div>
 
             <!-- Notification WebView éventuelle -->
             <div id="webview-alert-zone" class="d-none text-start mb-3" style="max-width: 480px; width: 100%;"></div>
 
+            <!-- Écran initial : geste utilisateur obligatoire (Safari, Chrome, Edge, Firefox, Opera, Phoenix) -->
+            <div id="gps-prompt-zone" class="card bg-dark border border-secondary text-white p-4 my-3 shadow-lg" style="max-width: 480px; width: 100%;">
+                <div class="display-5 text-info mb-2"><i class="bi bi-geo-alt-fill"></i></div>
+                <h5 class="fw-bold mb-2">Activation GPS requise</h5>
+                <p class="small text-white-50 mb-3">
+                    Pour garantir la présence dans la salle et projeter un QR Code indépendant de celui du professeur, veuillez autoriser votre position GPS.
+                </p>
+                <button type="button" id="start-btn" class="btn btn-info fw-bold text-dark px-4 py-2">
+                    <i class="bi bi-unlock-fill me-1"></i> Autoriser le GPS & Afficher le QR Code
+                </button>
+            </div>
+
             <!-- Zone de chargement -->
-            <div id="loading-zone" class="my-4">
+            <div id="loading-zone" class="d-none my-4">
                 <div class="spinner-border text-info mb-2" role="status"></div>
-                <div class="small text-white-50">Connexion et génération du QR Code...</div>
+                <div class="small text-white-50">Acquisition GPS stricte & génération du QR Code...</div>
             </div>
 
             <!-- Zone d'erreur avec guide explicatif et bouton Réessayer -->
@@ -133,7 +145,7 @@
                 <a href="{{ route('cp.activities.today') }}" class="btn btn-outline-light btn-sm">
                     <i class="bi bi-arrow-left me-1"></i> Retour à l'appel
                 </a>
-                <button type="button" class="btn btn-light btn-sm" onclick="toggleFullScreen()">
+                <button type="button" class="btn btn-light btn-sm" id="fullscreen-btn">
                     <i class="bi bi-fullscreen me-1"></i> Plein écran
                 </button>
             </div>
@@ -151,11 +163,15 @@
 
     @if($activeSession)
     <script>
+    document.addEventListener('DOMContentLoaded', function () {
         const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
         const sessionId = {{ $activeSession->id }};
         const qrContainer = document.getElementById('qrcode');
         const progressFill = document.getElementById('progress-fill');
         const timerText = document.getElementById('timer-text');
+        const gpsPromptZone = document.getElementById('gps-prompt-zone');
+        const startBtn = document.getElementById('start-btn');
+        const fullscreenBtn = document.getElementById('fullscreen-btn');
         const loadingZone = document.getElementById('loading-zone');
         const errorZone = document.getElementById('error-zone');
         const errorTitle = document.getElementById('error-title');
@@ -171,10 +187,10 @@
         let isFetching = false;
         let cachedCoords = null;
 
-        // Détection environnement
+        // Détection environnement (Safari, Chrome, Edge, Firefox, Opera, Phoenix, WebViews)
         if (window.WeAdminGeo) {
             const env = window.WeAdminGeo.detectEnvironment();
-            if (env.inWebView && webviewAlertZone) {
+            if ((env.inWebView || env.isOperaMini || !env.isSecure) && webviewAlertZone) {
                 webviewAlertZone.innerHTML = window.WeAdminGeo.getTroubleshootingGuide();
                 webviewAlertZone.classList.remove('d-none');
             }
@@ -182,46 +198,80 @@
 
         document.addEventListener('visibilitychange', function () {
             isPaused = document.hidden;
-            if (!isPaused && qrActiveZone.classList.contains('d-none') && errorZone.classList.contains('d-none')) {
+            if (!isPaused && qrActiveZone.classList.contains('d-none') && errorZone.classList.contains('d-none') && gpsPromptZone.classList.contains('d-none')) {
                 fetchQrToken();
             }
         });
 
-        if (retryBtn) {
-            retryBtn.addEventListener('click', () => {
-                errorZone.classList.add('d-none');
-                loadingZone.classList.remove('d-none');
-                cachedCoords = null;
-                fetchQrToken();
-            });
-        }
-
-        async function acquireGpsCoords() {
-            if (cachedCoords) return cachedCoords;
-            if (window.WeAdminGeo) {
-                try {
-                    const pos = await window.WeAdminGeo.acquirePosition();
-                    if (pos && pos.coords) {
-                        cachedCoords = {
-                            lat: pos.coords.latitude,
-                            lng: pos.coords.longitude,
-                            accuracy: pos.coords.accuracy
-                        };
-                        return cachedCoords;
-                    }
-                } catch (e) {
-                    console.warn('[QR Activité] Erreur GPS :', e);
-                }
+        function startStrictGpsProjection() {
+            if (gpsPromptZone) gpsPromptZone.classList.add('d-none');
+            errorZone.classList.add('d-none');
+            if (!window.isSecureContext) {
+                showError('Connexion sécurisée requise', 'Le navigateur bloque la géolocalisation sur une connexion HTTP. Ouvrez le site en HTTPS.', '');
+                return;
             }
-            return null;
+            loadingZone.classList.remove('d-none');
+            cachedCoords = null;
+            fetchQrToken(true);
         }
 
-        async function fetchQrToken() {
+        if (startBtn) {
+            startBtn.addEventListener('click', startStrictGpsProjection);
+        }
+
+        if (retryBtn) {
+            retryBtn.addEventListener('click', startStrictGpsProjection);
+        }
+
+        if (fullscreenBtn) {
+            fullscreenBtn.addEventListener('click', toggleFullScreen);
+        }
+
+        async function acquireGpsCoords(force = false) {
+            if (!force && cachedCoords) return cachedCoords;
+            if (!window.WeAdminGeo) {
+                const err = new Error('Module de géolocalisation indisponible.');
+                err.code = 2;
+                throw err;
+            }
+            const maxAcc = Number(@json($activeSession->course->settings->geo_max_accuracy_m ?? 250));
+            const pos = window.WeAdminLocation
+                ? await window.WeAdminLocation.getPrecisePosition(maxAcc, 10000, true)
+                : await window.WeAdminGeo.acquirePosition({ forceRefresh: force, maxAccuracy: maxAcc });
+            if (!pos || !pos.coords) {
+                const err = new Error('Impossible d\'obtenir vos coordonnées GPS.');
+                err.code = 2;
+                throw err;
+            }
+            cachedCoords = {
+                lat: pos.coords.latitude,
+                lng: pos.coords.longitude,
+                accuracy: pos.coords.accuracy,
+                altitude: pos.coords.altitude ?? null,
+                altitude_accuracy: pos.coords.altitudeAccuracy ?? null
+            };
+            return cachedCoords;
+        }
+
+        async function fetchQrToken(forceGps = false) {
             if (isPaused || isFetching) return;
             isFetching = true;
 
-            const coords = await acquireGpsCoords();
-            const payload = Object.assign({ session_id: sessionId }, coords || {});
+            let coords = null;
+            try {
+                coords = await acquireGpsCoords(forceGps);
+            } catch (geoErr) {
+                isFetching = false;
+                loadingZone.classList.add('d-none');
+                const guide = window.WeAdminGeo ? window.WeAdminGeo.getTroubleshootingGuide(geoErr?.code) : '';
+                const msg = geoErr?.code === 1
+                    ? 'Autorisation GPS refusée. La géolocalisation est strictement requise pour projeter ce QR Code.'
+                    : (geoErr?.message || 'Signal GPS introuvable. Activez la localisation sur votre appareil et réessayez.');
+                showError('Position GPS requise', msg, guide);
+                return;
+            }
+
+            const payload = Object.assign({ session_id: sessionId }, coords);
 
             fetch('{{ route("api.cp.qr-token") }}', {
                 method: 'POST',
@@ -336,8 +386,15 @@
             }
         }
 
-        // Lancement direct
-        fetchQrToken();
+        // Si la permission est déjà accordée, on tente immédiatement ; sinon on attend le clic utilisateur (obligatoire sur Safari/Firefox/Phoenix)
+        if (window.WeAdminGeo) {
+            window.WeAdminGeo.getPermissionState().then(state => {
+                if (state === 'granted') {
+                    startStrictGpsProjection();
+                }
+            });
+        }
+    });
     </script>
     @endif
 </body>

@@ -40,6 +40,25 @@
                     </a>
                 </div>
             @endif
+            @if(isset($openActivitySession) && $openActivitySession && (! $activeSession || $openActivitySession->id !== $activeSession->id))
+                <div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center shadow-sm border-0 mt-2">
+                    <div>
+                        <h6 class="alert-heading mb-1"><i class="bi bi-calendar-event me-1"></i> Activité CP en cours : {{ $openActivitySession->course->title }}</h6>
+                        <span class="small">
+                            @if($activeActivityAttendance)
+                                Présence déjà enregistrée ({{ $activeActivityAttendance->score }}/10).
+                            @else
+                                Les scans pour cette activité sont ouverts jusqu'à {{ $openActivitySession->ends_at->format('H:i') }}.
+                            @endif
+                        </span>
+                    </div>
+                    @if(!$activeActivityAttendance)
+                        <a href="{{ route('student.scan') }}" class="btn btn-primary btn-sm mt-2 mt-md-0">
+                            <i class="bi bi-qr-code-scan me-1"></i> Scanner l'activité
+                        </a>
+                    @endif
+                </div>
+            @endif
         @else
             <div class="alert alert-secondary d-flex justify-content-between align-items-center shadow-sm border-0">
                 <div>

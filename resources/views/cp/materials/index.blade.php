@@ -8,9 +8,9 @@
 <div class="row mb-4">
     <div class="col-12">
         <div class="card shadow-sm border-0">
-            <!-- Entête style onglets (façon Word / Office) -->
+            <!-- Entête style onglets -->
             <div class="card-header bg-light border-bottom p-0">
-                <ul class="nav nav-tabs card-header-tabs m-0 px-3 pt-2" id="materialTabs" role="tablist">
+                <ul class="nav nav-tabs card-header-tabs m-0 px-3 pt-2 flex-wrap" id="materialTabs" role="tablist">
                     <li class="nav-item" role="presentation">
                         <button class="nav-link fw-bold {{ $activeTab === 'courses' ? 'active text-primary' : 'text-dark' }}" 
                                 id="courses-tab" data-bs-toggle="tab" data-bs-target="#courses-content" type="button" role="tab">
@@ -21,7 +21,7 @@
                     <li class="nav-item" role="presentation">
                         <button class="nav-link fw-bold {{ $activeTab === 'pending' ? 'active text-danger' : 'text-dark' }}" 
                                 id="pending-tab" data-bs-toggle="tab" data-bs-target="#pending-content" type="button" role="tab">
-                            <i class="bi bi-hourglass-split me-1 text-warning"></i> Commandes en attente
+                            <i class="bi bi-hourglass-split me-1 text-warning"></i> En attente
                             @if($pendingOrders->count() > 0)
                                 <span class="badge bg-danger ms-1">{{ $pendingOrders->count() }}</span>
                             @endif
@@ -30,13 +30,14 @@
                     <li class="nav-item" role="presentation">
                         <button class="nav-link fw-bold {{ $activeTab === 'validated' ? 'active text-success' : 'text-dark' }}" 
                                 id="validated-tab" data-bs-toggle="tab" data-bs-target="#validated-content" type="button" role="tab">
-                            <i class="bi bi-check-circle-fill me-1 text-success"></i> Commandes validées
+                            <i class="bi bi-check-circle-fill me-1 text-success"></i> Validées & Remise
                             <span class="badge bg-success ms-1">{{ $validatedOrders->count() }}</span>
                         </button>
                     </li>
                     <li class="nav-item" role="presentation">
-                        <button class="nav-link fw-bold text-dark" id="manual-tab" data-bs-toggle="tab" data-bs-target="#manual-content" type="button" role="tab">
-                            <i class="bi bi-person-plus-fill me-1 text-primary"></i> Achat Manuel Étudiant
+                        <button class="nav-link fw-bold {{ $activeTab === 'manual' ? 'active text-primary' : 'text-dark' }}" 
+                                id="manual-tab" data-bs-toggle="tab" data-bs-target="#manual-content" type="button" role="tab">
+                            <i class="bi bi-person-plus-fill me-1 text-primary"></i> Achat Manuel
                         </button>
                     </li>
                 </ul>
@@ -46,7 +47,7 @@
                 <div class="tab-content" id="materialTabsContent">
 
                     <!-- ========================================================================= -->
-                    <!-- ONGLET 1 : COURS & AJOUT D'UN NOUVEAU SUPPORT (Prix par défaut: 10 $)     -->
+                    <!-- ONGLET 1 : COURS & CONTROLE DES COMMANDES (Activer / Interrompre)         -->
                     <!-- ========================================================================= -->
                     <div class="tab-pane fade {{ $activeTab === 'courses' ? 'show active' : '' }}" id="courses-content" role="tabpanel">
                         <div class="row g-4">
@@ -91,25 +92,45 @@
 
                             <!-- Liste des supports existants -->
                             <div class="col-lg-8">
-                                <h5 class="fw-bold text-dark mb-3">
-                                    <i class="bi bi-collection text-secondary me-1"></i> Catalogue des supports existants
-                                </h5>
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                                    <h5 class="fw-bold text-dark m-0">
+                                        <i class="bi bi-collection text-secondary me-1"></i> Catalogue des supports ({{ auth()->user()->auditoire?->code ?? 'AP2A' }})
+                                    </h5>
+                                    @if($courses->isNotEmpty())
+                                        <div class="d-flex gap-2">
+                                            <form action="{{ route('cp.materials.courses.toggle-all-orders') }}" method="POST" class="d-inline">
+                                                @csrf
+                                                <input type="hidden" name="orders_open" value="0">
+                                                <button type="submit" class="btn btn-outline-warning btn-sm text-dark" onclick="return confirm('Interrompre les nouvelles commandes pour TOUS les supports de votre auditoire ?');">
+                                                    <i class="bi bi-pause-circle-fill me-1"></i> Tout interrompre
+                                                </button>
+                                            </form>
+                                            <form action="{{ route('cp.materials.courses.toggle-all-orders') }}" method="POST" class="d-inline">
+                                                @csrf
+                                                <input type="hidden" name="orders_open" value="1">
+                                                <button type="submit" class="btn btn-outline-success btn-sm">
+                                                    <i class="bi bi-play-circle-fill me-1"></i> Tout activer
+                                                </button>
+                                            </form>
+                                        </div>
+                                    @endif
+                                </div>
 
                                 @if($courses->isEmpty())
                                     <div class="text-center py-5 bg-light rounded border">
                                         <i class="bi bi-folder-x fs-1 text-muted mb-2"></i>
-                                        <p class="text-muted">Aucun support de cours n'a encore été ajouté.</p>
+                                        <p class="text-muted">Aucun support de cours n'a encore été ajouté pour votre auditoire.</p>
                                     </div>
                                 @else
                                     <div class="table-responsive">
                                         <table class="table table-hover align-middle border">
                                             <thead class="table-light">
                                                 <tr>
-                                                    <th>Libellé du cours</th>
-                                                    <th>Code</th>
+                                                    <th>Cours / Support</th>
                                                     <th>Prix</th>
-                                                    <th>Supports vendus</th>
-                                                    <th class="text-end">Rapports & Exports</th>
+                                                    <th>Commandes</th>
+                                                    <th>Payés / Remis</th>
+                                                    <th class="text-end">Actions</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
@@ -117,32 +138,55 @@
                                                     <tr>
                                                         <td>
                                                             <strong>{{ $course->title }}</strong>
+                                                            @if($course->code)
+                                                                <span class="badge bg-light text-dark border ms-1">{{ $course->code }}</span>
+                                                            @endif
                                                             @if($course->description)
-                                                                <div class="small text-muted">{{ Str::limit($course->description, 50) }}</div>
+                                                                <div class="small text-muted">{{ Str::limit($course->description, 45) }}</div>
                                                             @endif
                                                         </td>
-                                                        <td><span class="badge bg-light text-dark border">{{ $course->code ?? 'N/A' }}</span></td>
                                                         <td><span class="badge bg-primary fs-6">{{ number_format($course->price, 2) }} $</span></td>
                                                         <td>
-                                                            <span class="badge bg-success">{{ $course->validated_count }} validé(s)</span>
+                                                            @if($course->orders_open)
+                                                                <span class="badge bg-success-subtle text-success border border-success-subtle">
+                                                                    <i class="bi bi-check-circle me-1"></i> Ouvertes
+                                                                </span>
+                                                            @else
+                                                                <span class="badge bg-warning-subtle text-dark border border-warning-subtle">
+                                                                    <i class="bi bi-pause-circle me-1"></i> Interrompues
+                                                                </span>
+                                                            @endif
+                                                        </td>
+                                                        <td>
+                                                            <span class="badge bg-info text-dark">{{ $course->validated_count }} payé(s)</span>
+                                                            <span class="badge bg-success">{{ $course->delivered_count ?? 0 }} remis</span>
                                                         </td>
                                                         <td class="text-end">
-                                                            <a href="{{ route('cp.materials.courses.report', $course) }}" class="btn btn-sm btn-outline-primary me-1" title="Voir la liste des étudiants">
-                                                                <i class="bi bi-people-fill me-1"></i> Liste
-                                                            </a>
-                                                            <button type="button" class="btn btn-sm btn-outline-warning text-dark me-1" data-bs-toggle="modal" data-bs-target="#editMaterialModal{{ $course->id }}" title="Modifier ce support">
-                                                                <i class="bi bi-pencil"></i>
-                                                            </button>
-                                                            <a href="{{ route('cp.materials.courses.export-word', $course) }}" class="btn btn-sm btn-outline-secondary me-1" title="Télécharger en Word (.doc)">
-                                                                <i class="bi bi-file-earmark-word-fill text-primary me-1"></i> Word
-                                                            </a>
-                                                            <form action="{{ route('cp.materials.courses.destroy', $course) }}" method="POST" class="d-inline" onsubmit="return confirm('Êtes-vous sûr de vouloir supprimer ce cours ? Toutes les commandes associées seront supprimées.');">
-                                                                @csrf
-                                                                @method('DELETE')
-                                                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Supprimer ce cours">
-                                                                    <i class="bi bi-trash"></i>
+                                                            <div class="btn-group btn-group-sm">
+                                                                <form action="{{ route('cp.materials.courses.toggle-orders', $course) }}" method="POST" class="d-inline">
+                                                                    @csrf
+                                                                    @method('PATCH')
+                                                                    <button type="submit" class="btn {{ $course->orders_open ? 'btn-outline-warning text-dark' : 'btn-outline-success' }}" title="{{ $course->orders_open ? 'Interrompre les commandes' : 'Activer les commandes' }}">
+                                                                        <i class="bi {{ $course->orders_open ? 'bi-pause-fill' : 'bi-play-fill' }}"></i>
+                                                                    </button>
+                                                                </form>
+                                                                <a href="{{ route('cp.materials.courses.report', $course) }}" class="btn btn-outline-primary" title="Liste des étudiants">
+                                                                    <i class="bi bi-people-fill"></i>
+                                                                </a>
+                                                                <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#editMaterialModal{{ $course->id }}" title="Modifier">
+                                                                    <i class="bi bi-pencil"></i>
                                                                 </button>
-                                                            </form>
+                                                                <a href="{{ route('cp.materials.courses.export-word', $course) }}" class="btn btn-outline-info" title="Word (.doc)">
+                                                                    <i class="bi bi-file-earmark-word-fill"></i>
+                                                                </a>
+                                                                <form action="{{ route('cp.materials.courses.destroy', $course) }}" method="POST" class="d-inline" onsubmit="return confirm('Êtes-vous sûr de vouloir supprimer ce cours ? Toutes les commandes associées seront supprimées.');">
+                                                                    @csrf
+                                                                    @method('DELETE')
+                                                                    <button type="submit" class="btn btn-outline-danger" title="Supprimer">
+                                                                        <i class="bi bi-trash"></i>
+                                                                    </button>
+                                                                </form>
+                                                            </div>
 
                                                             <div class="modal fade text-start" id="editMaterialModal{{ $course->id }}" tabindex="-1" aria-hidden="true">
                                                                 <div class="modal-dialog">
@@ -194,14 +238,20 @@
                     </div>
 
                     <!-- ========================================================================= -->
-                    <!-- ONGLET 2 : COMMANDES EN ATTENTE                                           -->
+                    <!-- ONGLET 2 : COMMANDES EN ATTENTE DE PAIEMENT                               -->
                     <!-- ========================================================================= -->
                     <div class="tab-pane fade {{ $activeTab === 'pending' ? 'show active' : '' }}" id="pending-content" role="tabpanel">
-                        <div class="d-flex justify-content-between align-items-center mb-3">
-                            <h5 class="fw-bold text-dark m-0">
-                                <i class="bi bi-clock-history text-warning me-1"></i> Commandes en attente de paiement
-                            </h5>
-                            <span class="small text-muted">Délai initial : 72h • Après paiement partiel : 24h</span>
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                            <div>
+                                <h5 class="fw-bold text-dark m-0">
+                                    <i class="bi bi-clock-history text-warning me-1"></i> Commandes en attente de paiement
+                                </h5>
+                                <span class="small text-muted">Délai initial : 72h • Après paiement partiel : 24h</span>
+                            </div>
+                            <div class="input-group input-group-sm" style="max-width: 300px;">
+                                <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                                <input type="text" id="pending-filter-input" class="form-control" placeholder="Recherche rapide (nom, réf)...">
+                            </div>
                         </div>
 
                         @if($pendingOrders->isEmpty())
@@ -211,38 +261,37 @@
                             </div>
                         @else
                             <div class="table-responsive">
-                                <table class="table table-hover align-middle border">
+                                <table class="table table-hover align-middle border" id="pending-orders-table">
                                     <thead class="table-light">
                                         <tr>
                                             <th>Réf.</th>
-                                            <th>Étudiant</th>
+                                            <th>Nom</th>
+                                            <th>Postnom</th>
+                                            <th>Prénom</th>
                                             <th>Cours commandés</th>
-                                            <th>Montant Total</th>
-                                            <th>Délai restant</th>
-                                            <th class="text-end" style="min-width: 200px;">Actions (Validation)</th>
+                                            <th>Montant</th>
+                                            <th>Délai</th>
+                                            <th class="text-end" style="min-width: 170px;">Validation</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         @foreach($pendingOrders as $order)
-                                            <tr>
+                                            @php
+                                                $pSearch = strtolower(trim($order->order_number.' '.$order->student_last_name.' '.$order->student_middle_name.' '.$order->student_first_name));
+                                            @endphp
+                                            <tr data-search="{{ $pSearch }}">
                                                 <td><code>{{ $order->order_number }}</code></td>
-                                                <td>
-                                                    <strong>{{ $order->student_display_name }}</strong>
-                                                    <div class="small text-muted">
-                                                        {{ $order->student_display_matricule ?? 'Sans matricule' }}
-                                                        @if($order->is_manual_entry)
-                                                            <span class="badge bg-secondary ms-1">Ajout manuel</span>
-                                                        @endif
-                                                    </div>
-                                                </td>
+                                                <td class="fw-bold">{{ $order->student_last_name }}</td>
+                                                <td>{{ $order->student_middle_name }}</td>
+                                                <td>{{ $order->student_first_name }}</td>
                                                 <td>
                                                     <div class="d-flex flex-column gap-1">
                                                         @foreach($order->items as $item)
                                                             <div class="d-flex align-items-center justify-content-between p-1 rounded bg-light border">
-                                                                <span class="small">{{ $item->material->title }}</span>
+                                                                <span class="small">{{ $item->material?->title ?? 'Support supprimé' }}</span>
                                                                 <span class="badge {{ $item->status === 'validated' ? 'bg-success' : 'bg-warning text-dark' }}">
                                                                     {{ number_format($item->unit_price, 2) }} $
-                                                                    ({{ $item->status === 'validated' ? 'Payé' : 'En attente' }})
+                                                                    ({{ $item->status === 'validated' ? ($item->is_delivered ? 'Obtenu' : 'Payé') : 'Attente' }})
                                                                 </span>
                                                             </div>
                                                         @endforeach
@@ -251,7 +300,7 @@
                                                 <td>
                                                     <div class="fw-bold fs-6 text-primary">{{ number_format($order->total_amount, 2) }} $</div>
                                                     @if($order->paid_amount > 0)
-                                                        <div class="small text-success">Déjà payé: {{ number_format($order->paid_amount, 2) }} $</div>
+                                                        <div class="small text-success">Payé: {{ number_format($order->paid_amount, 2) }} $</div>
                                                     @endif
                                                 </td>
                                                 <td>
@@ -273,14 +322,13 @@
                                                     @endif
                                                 </td>
                                                 <td class="text-end">
-                                                    <!-- Bouton d'ouverture modale pour valider cours par cours ou tout valider -->
                                                     <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#validateModal{{ $order->id }}">
                                                         <i class="bi bi-cash-coin me-1"></i> Valider paiement
                                                     </button>
                                                 </td>
                                             </tr>
 
-                                            <!-- Modal de validation cours par cours pour cette commande -->
+                                            <!-- Modal de validation paiement + option remise immédiate -->
                                             <div class="modal fade" id="validateModal{{ $order->id }}" tabindex="-1" aria-hidden="true">
                                                 <div class="modal-dialog">
                                                     <div class="modal-content text-start">
@@ -292,8 +340,8 @@
                                                             </div>
                                                             <div class="modal-body">
                                                                 <p class="small text-muted mb-3">
-                                                                    Étudiant : <strong>{{ $order->student->user->last_name }} {{ $order->student->user->first_name }}</strong><br>
-                                                                    Cochez les cours pour lesquels l'étudiant a effectivement versé l'argent.
+                                                                    Étudiant : <strong>{{ $order->student_display_name }}</strong><br>
+                                                                    Cochez les cours dont le montant a été effectivement payé.
                                                                 </p>
 
                                                                 <div class="list-group mb-3">
@@ -301,21 +349,31 @@
                                                                         <label class="list-group-item d-flex justify-content-between align-items-center">
                                                                             <div>
                                                                                 <input class="form-check-input me-2" type="checkbox" name="item_ids[]" value="{{ $item->id }}" {{ $item->status === 'validated' ? 'checked' : '' }}>
-                                                                                <span>{{ $item->material->title }}</span>
+                                                                                <span>{{ $item->material?->title ?? 'Support' }}</span>
                                                                             </div>
                                                                             <span class="badge bg-primary">{{ number_format($item->unit_price, 2) }} $</span>
                                                                         </label>
                                                                     @endforeach
                                                                 </div>
 
+                                                                <div class="form-check p-3 bg-light rounded border mb-3">
+                                                                    <input class="form-check-input ms-0 me-2" type="checkbox" name="mark_delivered" value="1" id="markDelivered{{ $order->id }}">
+                                                                    <label class="form-check-label small fw-bold text-dark" for="markDelivered{{ $order->id }}">
+                                                                        Le support est disponible et remis immédiatement (Obtenu)
+                                                                    </label>
+                                                                    <div class="form-text small">
+                                                                        Laissez décoché si l'étudiant a payé mais retirera le support plus tard.
+                                                                    </div>
+                                                                </div>
+
                                                                 <div class="alert alert-warning small mb-0">
-                                                                    <i class="bi bi-info-circle me-1"></i> Si un cours n'est pas coché, l'étudiant aura encore un délai de <strong>24 heures</strong> pour le payer avant son annulation automatique.
+                                                                    <i class="bi bi-info-circle me-1"></i> Si un cours reste non coché, l'étudiant dispose de <strong>24h</strong> pour compléter le paiement.
                                                                 </div>
                                                             </div>
                                                             <div class="modal-footer">
                                                                 <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Annuler</button>
                                                                 <button type="submit" class="btn btn-success btn-sm">
-                                                                    <i class="bi bi-check-lg me-1"></i> Enregistrer le paiement
+                                                                    <i class="bi bi-check-lg me-1"></i> Valider le paiement
                                                                 </button>
                                                             </div>
                                                         </form>
@@ -330,13 +388,17 @@
                     </div>
 
                     <!-- ========================================================================= -->
-                    <!-- ONGLET 3 : COMMANDES VALIDÉES                                             -->
+                    <!-- ONGLET 3 : COMMANDES VALIDÉES & SUIVI DE REMISE DU SUPPORT               -->
                     <!-- ========================================================================= -->
                     <div class="tab-pane fade {{ $activeTab === 'validated' ? 'show active' : '' }}" id="validated-content" role="tabpanel">
-                        <div class="d-flex justify-content-between align-items-center mb-3">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                             <h5 class="fw-bold text-dark m-0">
-                                <i class="bi bi-patch-check-fill text-success me-1"></i> Commandes validées et payées
+                                <i class="bi bi-patch-check-fill text-success me-1"></i> Commandes payées & Suivi de remise (Obtenu)
                             </h5>
+                            <div class="input-group input-group-sm" style="max-width: 300px;">
+                                <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                                <input type="text" id="validated-filter-input" class="form-control" placeholder="Recherche rapide (nom, réf)...">
+                            </div>
                         </div>
 
                         @if($validatedOrders->isEmpty())
@@ -346,44 +408,73 @@
                             </div>
                         @else
                             <div class="table-responsive">
-                                <table class="table table-hover align-middle border">
+                                <table class="table table-hover align-middle border" id="validated-orders-table">
                                     <thead class="table-light">
                                         <tr>
                                             <th>Réf.</th>
-                                            <th>Étudiant</th>
-                                            <th>Cours</th>
-                                            <th>Montant perçu</th>
-                                            <th>Validé par</th>
-                                            <th>Date validation</th>
-                                            <th class="text-end">Action</th>
+                                            <th>Nom</th>
+                                            <th>Postnom</th>
+                                            <th>Prénom</th>
+                                            <th>Cours & Remise physique</th>
+                                            <th>Perçu</th>
+                                            <th class="text-end">Actions</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         @foreach($validatedOrders as $order)
-                                            <tr>
-                                                <td><code>{{ $order->order_number }}</code></td>
+                                            @php
+                                                $vSearch = strtolower(trim($order->order_number.' '.$order->student_last_name.' '.$order->student_middle_name.' '.$order->student_first_name));
+                                                $paidItems = $order->items->where('status', 'validated');
+                                                $hasUndelivered = $paidItems->where('is_delivered', false)->isNotEmpty();
+                                            @endphp
+                                            <tr data-search="{{ $vSearch }}">
                                                 <td>
-                                                    <strong>{{ $order->student_display_name }}</strong>
-                                                    <div class="small text-muted">
-                                                        {{ $order->student_display_matricule ?? 'Sans matricule' }}
-                                                        @if($order->is_manual_entry)
-                                                            <span class="badge bg-secondary ms-1">Ajout manuel</span>
-                                                        @endif
+                                                    <code>{{ $order->order_number }}</code>
+                                                    @if($order->is_manual_entry)
+                                                        <div><span class="badge bg-secondary small">Manuel</span></div>
+                                                    @endif
+                                                </td>
+                                                <td class="fw-bold">{{ $order->student_last_name }}</td>
+                                                <td>{{ $order->student_middle_name }}</td>
+                                                <td>{{ $order->student_first_name }}</td>
+                                                <td>
+                                                    <div class="d-flex flex-column gap-1">
+                                                        @foreach($paidItems as $item)
+                                                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-1 p-1 rounded bg-light border">
+                                                                <span class="small fw-semibold">{{ $item->material?->title ?? 'Support' }}</span>
+                                                                <div class="d-flex align-items-center gap-1">
+                                                                    @if($item->is_delivered)
+                                                                        <span class="badge bg-success small"><i class="bi bi-check-all me-1"></i> Obtenu</span>
+                                                                    @else
+                                                                        <span class="badge bg-warning text-dark small">À remettre</span>
+                                                                        <form action="{{ route('cp.materials.items.deliver', $item) }}" method="POST" class="d-inline">
+                                                                            @csrf
+                                                                            <input type="hidden" name="delivered" value="1">
+                                                                            <button type="submit" class="btn btn-outline-success btn-sm py-0 px-1" style="font-size: 0.72rem;" title="Marquer comme remis à l'étudiant">
+                                                                                Remettre
+                                                                            </button>
+                                                                        </form>
+                                                                    @endif
+                                                                </div>
+                                                            </div>
+                                                        @endforeach
                                                     </div>
                                                 </td>
-                                                <td>
-                                                    @foreach($order->items->where('status', 'validated') as $item)
-                                                        <span class="badge bg-light text-dark border me-1 mb-1">{{ $item->material->title }}</span>
-                                                    @endforeach
-                                                </td>
                                                 <td><span class="badge bg-success fs-6">{{ number_format($order->paid_amount, 2) }} $</span></td>
-                                                <td><span class="small">{{ $order->validator->last_name ?? 'CP' }}</span></td>
-                                                <td><span class="small text-muted">{{ $order->validated_at?->format('d/m/Y H:i') }}</span></td>
                                                 <td class="text-end">
-                                                    <!-- Bouton d'annulation sécurisé -->
-                                                    <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#cancelModal{{ $order->id }}">
-                                                        <i class="bi bi-x-circle me-1"></i> Annuler
-                                                    </button>
+                                                    <div class="btn-group btn-group-sm">
+                                                        @if($hasUndelivered)
+                                                            <form action="{{ route('cp.materials.orders.deliver', $order) }}" method="POST" class="d-inline">
+                                                                @csrf
+                                                                <button type="submit" class="btn btn-outline-success" title="Tout marquer obtenu">
+                                                                    <i class="bi bi-box-seam-fill"></i>
+                                                                </button>
+                                                            </form>
+                                                        @endif
+                                                        <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#cancelModal{{ $order->id }}" title="Annuler">
+                                                            <i class="bi bi-x-circle"></i>
+                                                        </button>
+                                                    </div>
                                                 </td>
                                             </tr>
 
@@ -399,10 +490,10 @@
                                                             </div>
                                                             <div class="modal-body">
                                                                 <p class="text-danger fw-bold">
-                                                                    Êtes-vous absolument certain de vouloir annuler la commande {{ $order->order_number }} ?
+                                                                    Annuler la commande {{ $order->order_number }} ?
                                                                 </p>
                                                                 <p class="small text-muted">
-                                                                    Cette action révoquera les supports payés par <strong>{{ $order->student->user->last_name }} {{ $order->student->user->first_name }}</strong>.
+                                                                    Cette action révoquera les supports pour <strong>{{ $order->student_display_name }}</strong>.
                                                                 </p>
                                                                 <div class="mb-3">
                                                                     <label class="form-label fw-semibold small">Motif de l'annulation <span class="text-danger">*</span></label>
@@ -427,9 +518,9 @@
                     </div>
 
                     <!-- ========================================================================= -->
-                    <!-- ONGLET 4 : AJOUT MANUEL D'UN ACHAT ÉTUDIANT (Inscrit ou Externe)          -->
+                    <!-- ONGLET 4 : AJOUT MANUEL AVEC RECHERCHE RAPIDE                             -->
                     <!-- ========================================================================= -->
-                    <div class="tab-pane fade" id="manual-content" role="tabpanel">
+                    <div class="tab-pane fade {{ $activeTab === 'manual' ? 'show active' : '' }}" id="manual-content" role="tabpanel">
                         <div class="row justify-content-center">
                             <div class="col-lg-8">
                                 <div class="p-4 bg-light rounded border">
@@ -437,28 +528,31 @@
                                         <i class="bi bi-person-check-fill text-primary me-2"></i> Enregistrer un achat manuel de support
                                     </h5>
                                     <p class="small text-muted mb-4">
-                                        Ce formulaire permet d'ajouter directement un étudiant qui achète un ou plusieurs supports auprès de vous sans passer par la commande en ligne.
+                                        Recherchez rapidement l'étudiant par nom, postnom ou prénom. Un étudiant ajouté manuellement ne pourra plus commander le même support en ligne.
                                     </p>
 
                                     <form action="{{ route('cp.materials.orders.manual') }}" method="POST">
                                         @csrf
                                         <!-- Choix du type d'étudiant -->
                                         <div class="mb-4 p-3 bg-white rounded border">
-                                            <label class="form-label fw-bold small text-dark d-block mb-2">1. Sélection de l'étudiant :</label>
-                                            
-                                            <div class="mb-3">
-                                                <label class="form-label small fw-semibold">Étudiant inscrit dans la base de données (Recommandé) :</label>
-                                                <select name="student_id" id="student_id_select" class="form-select">
-                                                    <option value="">-- Choisir un étudiant inscrit --</option>
-                                                    @foreach($registeredStudents as $student)
-                                                        <option value="{{ $student->id }}">
-                                                            {{ $student->user->last_name }} {{ $student->user->first_name }} ({{ $student->matricule ?? 'Sans matricule' }})
-                                                        </option>
-                                                    @endforeach
-                                                </select>
+                                            <label class="form-label fw-bold small text-dark d-block mb-2">1. Recherche rapide de l'étudiant inscrit :</label>
+
+                                            <input type="hidden" name="student_id" id="manual_student_id">
+
+                                            <div class="position-relative mb-2">
+                                                <div class="input-group">
+                                                    <span class="input-group-text bg-light"><i class="bi bi-search"></i></span>
+                                                    <input type="text" id="manual_student_search" class="form-control" placeholder="Tapez le nom, postnom ou prénom (min. 2 lettres)..." autocomplete="off">
+                                                    <button type="button" id="manual_student_clear" class="btn btn-outline-secondary d-none" title="Effacer">
+                                                        <i class="bi bi-x"></i>
+                                                    </button>
+                                                </div>
+                                                <div id="manual_student_results" class="list-group position-absolute w-100 shadow-lg d-none" style="z-index: 1050; max-height: 240px; overflow-y: auto;"></div>
                                             </div>
 
-                                            <div class="text-center text-muted small my-2">ou si l'étudiant n'est pas encore sur le site :</div>
+                                            <div id="manual_student_selected" class="alert alert-success py-2 px-3 small d-none mb-2"></div>
+
+                                            <div class="text-center text-muted small my-2">— ou étudiant non inscrit sur le site —</div>
 
                                             <div class="row g-2">
                                                 <div class="col-md-7">
@@ -473,12 +567,12 @@
                                         </div>
 
                                         <!-- Choix des cours payés -->
-                                        <div class="mb-4 p-3 bg-white rounded border">
+                                        <div class="mb-3 p-3 bg-white rounded border">
                                             <label class="form-label fw-bold small text-dark d-block mb-2">2. Cours dont le support a été payé :</label>
-                                            
+
                                             @if($courses->isEmpty())
                                                 <div class="alert alert-warning small mb-0">
-                                                    Aucun cours n'est encore enregistré dans le catalogue. Veuillez d'abord ajouter un cours dans le premier onglet.
+                                                    Aucun cours n'est encore enregistré dans le catalogue.
                                                 </div>
                                             @else
                                                 <div class="list-group">
@@ -498,6 +592,16 @@
                                             @endif
                                         </div>
 
+                                        <div class="form-check p-3 bg-white rounded border mb-4">
+                                            <input class="form-check-input ms-0 me-2" type="checkbox" name="mark_delivered" value="1" id="manualMarkDelivered">
+                                            <label class="form-check-label small fw-bold text-dark" for="manualMarkDelivered">
+                                                Support(s) physiquement remis immédiatement (Obtenu)
+                                            </label>
+                                            <div class="form-text small">
+                                                Si décoché, la commande sera marquée « Payé » et vous pourrez valider la remise plus tard.
+                                            </div>
+                                        </div>
+
                                         <button type="submit" class="btn btn-primary w-100 py-2 fw-bold" {{ $courses->isEmpty() ? 'disabled' : '' }}>
                                             <i class="bi bi-check2-circle me-1"></i> Valider l'achat et enregistrer sur les listes
                                         </button>
@@ -514,3 +618,109 @@
 </div>
 @endsection
 
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    // 1. Filtre rapide instantané sur les tableaux En attente & Validées
+    function bindTableFilter(inputId, tableId) {
+        const input = document.getElementById(inputId);
+        const rows = document.querySelectorAll(`#${tableId} tbody tr[data-search]`);
+        if (!input) return;
+        input.addEventListener('input', () => {
+            const q = input.value.trim().toLowerCase();
+            rows.forEach(tr => {
+                const hay = tr.dataset.search || '';
+                tr.classList.toggle('d-none', q !== '' && !hay.includes(q));
+            });
+        });
+    }
+    bindTableFilter('pending-filter-input', 'pending-orders-table');
+    bindTableFilter('validated-filter-input', 'validated-orders-table');
+
+    // 2. Autocomplétion rapide étudiant sur Achat Manuel
+    const searchInput = document.getElementById('manual_student_search');
+    const resultsBox = document.getElementById('manual_student_results');
+    const hiddenId = document.getElementById('manual_student_id');
+    const selectedBadge = document.getElementById('manual_student_selected');
+    const clearBtn = document.getElementById('manual_student_clear');
+    let debounceTimer = null;
+
+    if (searchInput && resultsBox) {
+        searchInput.addEventListener('input', () => {
+            const q = searchInput.value.trim();
+            clearTimeout(debounceTimer);
+            if (q.length < 2) {
+                resultsBox.classList.add('d-none');
+                resultsBox.innerHTML = '';
+                return;
+            }
+
+            debounceTimer = setTimeout(() => {
+                fetch(`{{ route('api.cp.students.search') }}?q=${encodeURIComponent(q)}`, {
+                    headers: { 'Accept': 'application/json' }
+                })
+                .then(res => res.json())
+                .then(items => {
+                    resultsBox.innerHTML = '';
+                    if (!Array.isArray(items) || items.length === 0) {
+                        resultsBox.innerHTML = '<div class="list-group-item small text-muted">Aucun étudiant trouvé. Saisissez-le en étudiant externe ci-dessous.</div>';
+                    } else {
+                        items.forEach(st => {
+                            const btn = document.createElement('button');
+                            btn.type = 'button';
+                            btn.className = 'list-group-item list-group-item-action py-2 text-start';
+
+                            const title = document.createElement('div');
+                            title.className = 'fw-bold small';
+                            title.textContent = st.full_name || '';
+                            btn.appendChild(title);
+
+                            const meta = document.createElement('div');
+                            meta.className = 'text-muted';
+                            meta.style.fontSize = '0.75rem';
+                            meta.textContent = (st.auditoire_code || '') + (st.email ? ' • ' + st.email : '');
+                            btn.appendChild(meta);
+
+                            btn.addEventListener('click', () => {
+                                hiddenId.value = st.id;
+                                searchInput.value = st.full_name || '';
+                                selectedBadge.textContent = '';
+                                const icon = document.createElement('i');
+                                icon.className = 'bi bi-check-circle-fill me-1';
+                                selectedBadge.appendChild(icon);
+                                selectedBadge.appendChild(document.createTextNode('Étudiant sélectionné : '));
+                                const strongName = document.createElement('strong');
+                                strongName.textContent = st.full_name || '';
+                                selectedBadge.appendChild(strongName);
+                                selectedBadge.appendChild(document.createTextNode(' (' + (st.auditoire_code || '') + ')'));
+                                selectedBadge.classList.remove('d-none');
+                                clearBtn.classList.remove('d-none');
+                                resultsBox.classList.add('d-none');
+                            });
+                            resultsBox.appendChild(btn);
+                        });
+                    }
+                    resultsBox.classList.remove('d-none');
+                })
+                .catch(() => {});
+            }, 220);
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!resultsBox.contains(e.target) && e.target !== searchInput) {
+                resultsBox.classList.add('d-none');
+            }
+        });
+
+        if (clearBtn) {
+            clearBtn.addEventListener('click', () => {
+                hiddenId.value = '';
+                searchInput.value = '';
+                selectedBadge.classList.add('d-none');
+                clearBtn.classList.add('d-none');
+            });
+        }
+    }
+});
+</script>
+@endpush

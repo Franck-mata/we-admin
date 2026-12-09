@@ -58,7 +58,9 @@
             <table class="table table-hover align-middle mb-0">
                 <thead class="table-light">
                     <tr>
-                        <th>Nom et Prénom</th>
+                        <th>Nom</th>
+                        <th>Postnom</th>
+                        <th>Prénom</th>
                         <th>Cote obtenue</th>
                         <th>Heure d'arrivée</th>
                         <th>Statut</th>
@@ -67,7 +69,9 @@
                 <tbody id="attendances-tbody">
                     @forelse($attendances as $att)
                         <tr>
-                            <td class="fw-bold">{{ $att->student->full_name }}</td>
+                            <td class="fw-bold">{{ $att->student->last_name }}</td>
+                            <td>{{ $att->student->middle_name ?? '-' }}</td>
+                            <td>{{ $att->student->first_name }}</td>
                             <td><span class="badge bg-light text-dark border fs-6">{{ $att->score }}/10</span></td>
                             <td class="small text-muted">{{ $att->arrived_at->format('H:i:s') }}</td>
                             <td>
@@ -82,7 +86,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="4" class="text-center py-5 text-muted">
+                            <td colspan="6" class="text-center py-5 text-muted">
                                 <i class="bi bi-inbox fs-2 d-block mb-2 text-secondary"></i>
                                 Aucun scan enregistré pour cette activité pour le moment.
                             </td>
@@ -105,6 +109,14 @@
             <form id="activity-manual-form">
                 <div class="modal-body">
                     <div id="activity-manual-error" class="alert alert-danger small d-none"></div>
+                    <div class="mb-3 position-relative">
+                        <label class="form-label small fw-bold text-primary">
+                            <i class="bi bi-search me-1"></i> Recherche rapide de l'étudiant :
+                        </label>
+                        <input type="text" id="act-student-fast-search" class="form-control border-primary" placeholder="Tapez un nom, postnom ou prénom..." autocomplete="off">
+                        <div id="act-student-search-results" class="list-group position-absolute w-100 shadow-sm d-none" style="z-index: 1060; max-height: 220px; overflow-y: auto;"></div>
+                        <div class="form-text small">Sélectionnez un étudiant dans la liste pour pré-remplir ses noms.</div>
+                    </div>
                     <div class="mb-2">
                         <label class="form-label small fw-bold">Nom <span class="text-danger">*</span></label>
                         <input type="text" id="act_last_name" class="form-control" required>
@@ -139,6 +151,76 @@ document.addEventListener('DOMContentLoaded', function () {
     const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
     const bulkConfirmBtn = document.getElementById('bulk-confirm-btn');
     const manualForm = document.getElementById('activity-manual-form');
+
+    const actSearchInput = document.getElementById('act-student-fast-search');
+    const actSearchResults = document.getElementById('act-student-search-results');
+    const actLastInput = document.getElementById('act_last_name');
+    const actMiddleInput = document.getElementById('act_middle_name');
+    const actFirstInput = document.getElementById('act_first_name');
+    let actSearchTimer = null;
+
+    if (actSearchInput && actSearchResults) {
+        actSearchInput.addEventListener('input', function () {
+            const q = actSearchInput.value.trim();
+            clearTimeout(actSearchTimer);
+            if (q.length < 2) {
+                actSearchResults.innerHTML = '';
+                actSearchResults.classList.add('d-none');
+                return;
+            }
+            actSearchTimer = setTimeout(() => {
+                fetch('{{ route("api.cp.students.search") }}?q=' + encodeURIComponent(q), {
+                    headers: { 'Accept': 'application/json' }
+                })
+                .then(res => res.json())
+                .then(items => {
+                    actSearchResults.innerHTML = '';
+                    if (!Array.isArray(items) || items.length === 0) {
+                        const emptyItem = document.createElement('div');
+                        emptyItem.className = 'list-group-item small text-muted';
+                        emptyItem.textContent = 'Aucun étudiant trouvé dans votre auditoire.';
+                        actSearchResults.appendChild(emptyItem);
+                    } else {
+                        items.forEach(item => {
+                            const btn = document.createElement('button');
+                            btn.type = 'button';
+                            btn.className = 'list-group-item list-group-item-action py-2 text-start';
+
+                            const title = document.createElement('div');
+                            title.className = 'fw-bold small';
+                            title.textContent = item.full_name;
+                            btn.appendChild(title);
+
+                            const meta = document.createElement('div');
+                            meta.className = 'text-muted';
+                            meta.style.fontSize = '0.75rem';
+                            meta.textContent = (item.auditoire_code ? item.auditoire_code + ' • ' : '') + (item.email || '');
+                            btn.appendChild(meta);
+
+                            btn.addEventListener('click', function () {
+                                actLastInput.value = item.last_name || '';
+                                actMiddleInput.value = item.middle_name || '';
+                                actFirstInput.value = item.first_name || '';
+                                actSearchInput.value = item.full_name || '';
+                                actSearchResults.classList.add('d-none');
+                            });
+                            actSearchResults.appendChild(btn);
+                        });
+                    }
+                    actSearchResults.classList.remove('d-none');
+                })
+                .catch(() => {
+                    actSearchResults.classList.add('d-none');
+                });
+            }, 200);
+        });
+
+        document.addEventListener('click', function (e) {
+            if (!actSearchInput.contains(e.target) && !actSearchResults.contains(e.target)) {
+                actSearchResults.classList.add('d-none');
+            }
+        });
+    }
 
     if (manualForm) {
         manualForm.addEventListener('submit', function (e) {

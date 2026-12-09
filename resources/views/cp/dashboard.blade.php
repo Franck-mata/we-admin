@@ -1,4 +1,4 @@
-﻿@extends('layouts.app')
+@extends('layouts.app')
 
 @section('title', 'Tableau de bord - Chef de Promotion - WeAdmin')
 @section('page-title', 'Tableau de bord - Chef de Promotion')
@@ -203,7 +203,9 @@
                     <table class="table table-hover align-middle mb-0">
                         <thead class="table-light">
                             <tr>
-                                <th>Étudiant</th>
+                                <th>Nom</th>
+                                <th>Postnom</th>
+                                <th>Prénom</th>
                                 <th>Heure de scan</th>
                                 <th>Cote estimée</th>
                                 <th>Statut</th>
@@ -212,7 +214,9 @@
                         <tbody>
                             @forelse($todayAttendances as $att)
                                 <tr>
-                                    <td class="fw-semibold">{{ $att->student->full_name }}</td>
+                                    <td class="fw-semibold">{{ $att->student->last_name }}</td>
+                                    <td>{{ $att->student->middle_name ?? '-' }}</td>
+                                    <td>{{ $att->student->first_name }}</td>
                                     <td>{{ $att->arrived_at->format('H:i:s') }}</td>
                                     <td><span class="badge bg-light text-dark border">{{ $att->score }}/10</span></td>
                                     <td>
@@ -227,7 +231,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="4" class="text-center py-4 text-muted small">
+                                    <td colspan="6" class="text-center py-4 text-muted small">
                                         Aucun scan enregistré pour le moment.
                                     </td>
                                 </tr>

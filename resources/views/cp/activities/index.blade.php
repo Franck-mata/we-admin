@@ -178,7 +178,7 @@
                 </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
             </div>
-            <form action="{{ route('cp.activities.store') }}" method="POST">
+            <form id="new-activity-form" action="{{ route('cp.activities.store') }}" method="POST">
                 @csrf
                 <input type="hidden" name="lat" id="cp_act_lat">
                 <input type="hidden" name="lng" id="cp_act_lng">
@@ -231,18 +231,22 @@
 
                     <!-- Capture GPS -->
                     <div class="mb-3 p-3 bg-light rounded border">
-                        <label class="form-label small fw-bold d-block mb-1">Position géographique pour le scan :</label>
+                        <label class="form-label small fw-bold d-block mb-1">Position géographique indépendante de cette activité :</label>
                         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
                             <button type="button" class="btn btn-outline-primary btn-sm" id="btn-capture-gps">
                                 <i class="bi bi-geo-alt me-1"></i> Capturer ma position GPS actuelle
                             </button>
-                            <span class="badge bg-secondary" id="gps-status">Non capturée (Campus par défaut)</span>
+                            <span class="badge bg-secondary" id="gps-status">Position requise</span>
                         </div>
                         <div id="gps-guide-container" class="d-none mt-2"></div>
                         <div class="row g-2 mt-1">
-                            <div class="col-12">
+                            <div class="col-6">
                                 <label class="form-label small text-muted mb-1">Rayon autorisé (mètres) :</label>
-                                <input type="number" name="radius_m" class="form-control form-control-sm" value="100" min="20" max="500">
+                                <input type="number" name="radius_m" class="form-control form-control-sm" value="150" min="20" max="500">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small text-muted mb-1">Tolérance précision GPS (m) :</label>
+                                <input type="number" name="max_accuracy_m" class="form-control form-control-sm" value="250" min="50" max="500">
                             </div>
                         </div>
                     </div>
@@ -280,55 +284,72 @@ document.addEventListener('DOMContentLoaded', function () {
     if (modeExisting) modeExisting.addEventListener('change', toggleMode);
     if (modeNew) modeNew.addEventListener('change', toggleMode);
 
-    // Capture GPS synchrone iOS / Android avec WeAdminGeo
+    // Capture GPS synchrone strict (Safari, Chrome, Edge, Firefox, Opera, Phoenix)
     const btnGps = document.getElementById('btn-capture-gps');
     const gpsStatus = document.getElementById('gps-status');
     const gpsGuide = document.getElementById('gps-guide-container');
     const inputLat = document.getElementById('cp_act_lat');
     const inputLng = document.getElementById('cp_act_lng');
+    const activityForm = document.getElementById('new-activity-form');
+
+    function acquireActivityGps(onSuccess = null) {
+        if (!navigator.geolocation) {
+            gpsStatus.className = 'badge bg-danger';
+            gpsStatus.textContent = 'Géolocalisation non supportée';
+            return;
+        }
+
+        btnGps.disabled = true;
+        gpsStatus.className = 'badge bg-warning text-dark';
+        gpsStatus.textContent = 'Acquisition GPS en cours...';
+        if (gpsGuide) {
+            gpsGuide.classList.add('d-none');
+            gpsGuide.innerHTML = '';
+        }
+
+        const geoPromise = window.WeAdminGeo && typeof window.WeAdminGeo.acquirePosition === 'function'
+            ? window.WeAdminGeo.acquirePosition({ forceRefresh: true })
+            : new Promise((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy: true, timeout: 9000, maximumAge: 0 }));
+
+        geoPromise
+            .then(pos => {
+                if (pos && pos.coords) {
+                    inputLat.value = pos.coords.latitude;
+                    inputLng.value = pos.coords.longitude;
+                    gpsStatus.className = 'badge bg-success';
+                    gpsStatus.textContent = `Position capturée (±${Math.round(pos.coords.accuracy)}m)`;
+                    btnGps.innerHTML = '<i class="bi bi-arrow-repeat me-1"></i> Actualiser ma position GPS';
+                    if (typeof onSuccess === 'function') {
+                        onSuccess();
+                    }
+                }
+            })
+            .catch(err => {
+                gpsStatus.className = 'badge bg-danger';
+                gpsStatus.textContent = 'GPS requis / refusé';
+                btnGps.innerHTML = '<i class="bi bi-arrow-clockwise me-1"></i> Réessayer le GPS';
+                if (gpsGuide && window.WeAdminGeo && typeof window.WeAdminGeo.getTroubleshootingGuide === 'function') {
+                    gpsGuide.innerHTML = window.WeAdminGeo.getTroubleshootingGuide(err?.code);
+                    gpsGuide.classList.remove('d-none');
+                }
+            })
+            .finally(() => {
+                btnGps.disabled = false;
+            });
+    }
 
     if (btnGps) {
-        btnGps.addEventListener('click', function () {
-            if (!navigator.geolocation) {
-                gpsStatus.className = 'badge bg-danger';
-                gpsStatus.textContent = 'Géolocalisation non supportée';
-                return;
-            }
+        btnGps.addEventListener('click', () => acquireActivityGps());
+    }
 
-            btnGps.disabled = true;
-            gpsStatus.className = 'badge bg-warning text-dark';
-            gpsStatus.textContent = 'Acquisition GPS en cours...';
-            if (gpsGuide) {
-                gpsGuide.classList.add('d-none');
-                gpsGuide.innerHTML = '';
-            }
-
-            const geoPromise = window.WeAdminGeo && typeof window.WeAdminGeo.acquirePosition === 'function'
-                ? window.WeAdminGeo.acquirePosition({ forceRefresh: true })
-                : new Promise((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy: true, timeout: 8000 }));
-
-            geoPromise
-                .then(pos => {
-                    if (pos && pos.coords) {
-                        inputLat.value = pos.coords.latitude;
-                        inputLng.value = pos.coords.longitude;
-                        gpsStatus.className = 'badge bg-success';
-                        gpsStatus.textContent = `Position capturée (±${Math.round(pos.coords.accuracy)}m)`;
-                        btnGps.innerHTML = '<i class="bi bi-arrow-repeat me-1"></i> Actualiser ma position GPS';
-                    }
-                })
-                .catch(err => {
-                    gpsStatus.className = 'badge bg-danger';
-                    gpsStatus.textContent = 'GPS refusé ou indisponible (Campus par défaut)';
-                    btnGps.innerHTML = '<i class="bi bi-arrow-clockwise me-1"></i> Réessayer le GPS';
-                    if (gpsGuide && window.WeAdminGeo && typeof window.WeAdminGeo.getTroubleshootingGuide === 'function') {
-                        gpsGuide.innerHTML = window.WeAdminGeo.getTroubleshootingGuide(err?.code);
-                        gpsGuide.classList.remove('d-none');
-                    }
-                })
-                .finally(() => {
-                    btnGps.disabled = false;
+    if (activityForm) {
+        activityForm.addEventListener('submit', function (e) {
+            if (!inputLat.value || !inputLng.value) {
+                e.preventDefault();
+                acquireActivityGps(() => {
+                    activityForm.submit();
                 });
+            }
         });
     }
 });

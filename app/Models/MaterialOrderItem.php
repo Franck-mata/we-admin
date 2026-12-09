@@ -18,13 +18,23 @@ class MaterialOrderItem extends Model
         'expires_at',
         'validated_by',
         'validated_at',
+        'is_delivered',
+        'delivered_at',
+        'delivered_by',
     ];
 
     protected $casts = [
         'unit_price' => 'decimal:2',
         'expires_at' => 'datetime',
         'validated_at' => 'datetime',
+        'is_delivered' => 'boolean',
+        'delivered_at' => 'datetime',
     ];
+
+    public function deliverer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'delivered_by');
+    }
 
     public function order(): BelongsTo
     {
